@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trail map | Andover trails</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23123a2c'/%3E%3Crect x='6' y='2.5' width='4' height='11' fill='%23ffd21f'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<meta name="theme-color" content="#123a2c">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <a class="brand" href="./">Andover trails</a>
+  <nav aria-label="Sections">
+    <a href="./">All areas</a>
+    <a href="#map-section">Map</a>
+    <a href="#about">About</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero" id="map-section">
+    <div class="panel intro">
+      <h1 id="title">Trail map</h1>
+      <p class="lede" id="lede"></p>
+      <div id="uses"></div>
+      <ul id="alerts" hidden></ul>
+      <p class="draft"><b>Draft map.</b> These trail lines have not been checked on the ground yet. Don't rely on them to find your way.</p>
+      <p id="offline" role="status" hidden></p>
+    </div>
+    <div class="panel list">
+      <h2 class="listhead">Pick a trail</h2>
+      <ul id="trails"><li class="wait">Loading trails…</li></ul>
+    </div>
+    <div class="mapwrap">
+      <div id="map" role="region" aria-label="Interactive trail map"></div>
+      <button id="locate" aria-pressed="false" aria-label="Show my location" title="Show my location" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke="currentColor" stroke-width="2"/></svg></button>
+      <div class="tools">
+        <div class="seg" role="group" aria-label="Background">
+          <button id="bg-relief" aria-pressed="true">Terrain</button>
+          <button id="bg-aerial" aria-pressed="false">Aerial photo</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="show-unconfirmed" checked> Unconfirmed paths</label>
+        <label class="chk"><input type="checkbox" id="show-spots"> Spots to check</label>
+      </div>
+      <div id="info" aria-live="polite" hidden></div>
+    </div>
+  </section>
+
+  <section class="band" id="about">
+    <div class="wrap two top">
+      <div>
+        <h2>About this place</h2>
+        <p id="description"></p>
+        <p class="note small" id="credit"></p>
+      </div>
+      <div>
+        <h3>Walk, run or bike?</h3>
+        <ul id="use-notes"></ul>
+        <p class="soft">Bike rules come from the source named. The running advice is only a guess from how steep and rough the ground looks in the maps.</p>
+        <h3>Parking</h3>
+        <p id="parking"></p>
+        <p class="soft" id="manager"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><b>Andover trails</b> is a personal project to make better maps of the trails in Andover, Massachusetts. It is not an official town map.</p>
+    <p>Trails, roads and water: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, under the Open Database License. Terrain, aerial photo and boundaries: <a href="https://www.mass.gov/orgs/massgis-bureau-of-geographic-information">MassGIS</a>. Descriptions draw on <a href="https://www.andovertrails.org/our-trails.html">Andover Trails</a> and <a href="https://avisandover.org/reservations.html">AVIS</a>.</p>
+  </div>
+</footer>
+
+<script src="vendor/leaflet.js"></script>
+<script src="map.js"></script>
+</body>
+</html>

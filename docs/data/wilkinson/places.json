@@ -1,0 +1,1 @@
+{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"name":"Andover Street entrance","kind":"Entrance","approx":false},"geometry":{"type":"Point","coordinates":[-71.145172,42.610102]}},{"type":"Feature","properties":{"name":"White Oak Drive entrance","kind":"Entrance","approx":false},"geometry":{"type":"Point","coordinates":[-71.144309,42.60688]}}]}

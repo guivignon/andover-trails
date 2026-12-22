@@ -12,7 +12,7 @@
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "National Park","Trebuchet MS",sans-serif;overflow-x:clip}
 h1,h2,h3{line-height:1.08;margin:0;text-wrap:balance}
-h1{font-size:clamp(34px,3.6vw,48px);font-weight:800}
+h1{font-size:clamp(32px,3vw,42px);overflow-wrap:break-word;font-weight:800}
 h2{font-size:clamp(28px,3.2vw,40px);font-weight:800}
 h3{font-size:21px;font-weight:800}
 p{margin:0}
@@ -77,6 +77,30 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 .pin span{text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,0 0 4px #fff}
 .pin.under{position:relative}.pin.under span{position:absolute;top:24px;left:11px;transform:translateX(-50%)}
 .far .pin.minor span{display:none}
+.far .pin.many svg{width:14px;height:14px;margin:4px}
+
+/* uses, alerts and the list of areas */
+#uses{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#uses:empty{display:none}
+.use{padding:6px 10px;border-radius:4px;background:var(--pine2);font-size:15px;line-height:1.25}
+.use b,.use span{display:block}
+.use.yes{background:#d6f0df;color:#0f3d2a}.use.ok{background:#e9efe2;color:#2f3d1c}.use.no{background:#f6d9d5;color:#6d1410}.use.ask{background:#fbeec2;color:#4a3700}
+#alerts{margin:14px 0 0;padding:10px 12px 10px 30px;background:#f6d9d5;color:#5a100c;border-radius:4px;font-size:15px;line-height:1.4}
+#alerts[hidden]{display:none}
+#alerts li+li{margin-top:6px}
+.filter{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.filter button{border:1px solid var(--on2);border-radius:4px;background:none;color:inherit;min-height:44px;padding:0 12px;font-size:15px;cursor:pointer}
+.filter button[aria-pressed=true]{background:var(--on);color:#14261e}
+.arearow{display:grid;grid-template-columns:30px 1fr auto;gap:0 12px;align-items:center;min-height:52px;padding:6px 8px;border-radius:4px;color:inherit;text-decoration:none;line-height:1.25}
+.arearow:hover{background:var(--pine2)}
+.num{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#123a2c;color:#fff;border:2px solid #fff;font:700 14px/1 "National Park",sans-serif}
+#map .num{box-shadow:0 1px 4px #0008}
+#map .num:hover,#map .num.on{background:var(--sun);color:#231c00}
+.soft{color:var(--soft);margin-top:12px;font-size:16px}
+#about h2+p,#how h2+p{margin-top:16px}#how p+p{margin-top:12px}
+#about h3,#how h3{margin-bottom:8px}#about ul+p+h3,#how ul+h3{margin-top:28px}
+#use-notes,.plain{margin:0;padding-left:20px}
+#use-notes li+li,.plain li+li{margin-top:8px}
 
 /* sections */
 .band{padding:clamp(40px,6vw,80px) max(5vw,20px)}
@@ -108,11 +132,13 @@ footer p+p{margin-top:12px}
 
 @media(min-width:820px){
   .hero{grid-template-columns:minmax(290px,370px) 1fr;height:calc(100vh - 52px);min-height:620px;max-height:1000px}
-  .hero{grid-template-rows:auto minmax(0,1fr)}
+  .hero{grid-template-rows:auto minmax(150px,1fr)}
+  .intro{max-height:72vh;overflow-y:auto}
   .intro{padding-bottom:0}
   .list{overflow-y:auto;grid-area:2/1;order:0}
   .mapwrap{height:auto;grid-area:1/2/3/3}
   .two{grid-template-columns:1fr 1fr;gap:clamp(32px,5vw,72px);align-items:center}
+  .two.top{align-items:start}
   .making .two{grid-template-columns:1.25fr 1fr}
   .ways{grid-template-columns:repeat(3,1fr);gap:40px}
 }

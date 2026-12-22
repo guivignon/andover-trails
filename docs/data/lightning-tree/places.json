@@ -1,0 +1,1 @@
+{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"name":"South Street entrance","kind":"Entrance","approx":false},"geometry":{"type":"Point","coordinates":[-71.176713,42.60643]}},{"type":"Feature","properties":{"name":"Lowell Junction Road entrance","kind":"Entrance","approx":false},"geometry":{"type":"Point","coordinates":[-71.172608,42.614829]}}]}

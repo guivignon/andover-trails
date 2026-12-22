@@ -5,17 +5,24 @@
    Format GeoJSON, CRS EPSG:4326 (WGS 84).
 2. Run:  python3 tools/update-trails.py path/to/export.geojson
 
-It writes docs/data/trails.json with only what the public page needs. Working
-notes and parcel measurements stay out of the website.
+An export from the town-wide "Andover trails" project updates every area in it.
+An export from the "Pole Hill trails" project updates Pole Hill.
+
+It writes docs/data/<area>/trails.json and the mileages in docs/data/areas.json,
+with only what the public pages need. Working notes and parcel measurements stay
+out of the website, and so do trails with the status Closed, Not on website or
+Remove.
 """
 import json
+import math
 import pathlib
 import sys
 
 KEEP = ["trail_id", "name", "blaze_color", "trail_type", "status"]
-# Left off the website for now. Add a trail_id such as "PH-02" to hide it.
+HIDE = {"Closed", "Not on website", "Remove"}
+# Also left off the website. Add a trail_id such as "PH-02" to hide it.
 LEAVE_OUT = set()
-OUT = pathlib.Path(__file__).resolve().parent.parent / "docs" / "data" / "trails.json"
+DATA = pathlib.Path(__file__).resolve().parent.parent / "docs" / "data"
 
 
 def lines(geometry):
@@ -26,25 +33,57 @@ def lines(geometry):
     raise SystemExit(f"Expected lines, found {geometry['type']}")
 
 
+def meters(a, b):
+    lat = math.radians((a[1] + b[1]) / 2)
+    return math.hypot((a[0] - b[0]) * math.cos(lat), a[1] - b[1]) * 111195
+
+
 def main(path):
     source = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
-    features = []
+    index_file = DATA / "areas.json"
+    index = json.loads(index_file.read_text(encoding="utf-8"))
+    by_title = {a["title"]: a for a in index}
+    pole_hill = next(a for a in index if a["id"] == "pole-hill")
+    out, length, unknown = {}, {}, set()
     for f in source["features"]:
-        if not f.get("geometry") or f["properties"].get("trail_id") in LEAVE_OUT:
-            continue
         p = f["properties"]
+        if "area" in p:
+            area = by_title.get(p["area"])
+            if area is None:
+                unknown.add(str(p["area"]))
+                continue
+        else:
+            area = pole_hill
+        key = area["id"]
+        out.setdefault(key, [])
+        length.setdefault(key, 0)
+        if not f.get("geometry") or p.get("trail_id") in LEAVE_OUT or p.get("status") in HIDE:
+            continue
         parts = [[[round(c[0], 7), round(c[1], 7)] for c in part] for part in lines(f["geometry"])]
         lon, lat = parts[0][0]
         if not (-72 < lon < -70 and 42 < lat < 43):
             raise SystemExit("These coordinates are not in Andover. Export again with CRS EPSG:4326.")
         props = {k: p.get(k) for k in KEEP}
-        # Paths that no published trail map shows are drawn as unconfirmed.
-        props["unconfirmed"] = (p.get("notes") or "").startswith("Not on the Andover Trails map")
-        features.append({"type": "Feature", "properties": props,
+        # Paths that no other trail map shows are drawn dashed, until someone has checked them.
+        doubtful = p["unconfirmed"] if "unconfirmed" in p else (p.get("notes") or "").startswith("Not on the Andover Trails map")
+        props["unconfirmed"] = bool(doubtful) and p.get("status") != "Checked on foot"
+        out[key].append({"type": "Feature", "properties": props,
                          "geometry": {"type": "MultiLineString", "coordinates": parts}})
-    body = ",\n".join(json.dumps(f, separators=(",", ":")) for f in features)
-    OUT.write_text('{"type":"FeatureCollection","features":[\n' + body + "\n]}\n", encoding="utf-8")
-    print(f"Wrote {len(features)} trail segments to {OUT}")
+        length[key] += sum(meters(a, b) for part in parts for a, b in zip(part, part[1:]))
+    for key, features in out.items():
+        if not features:
+            print(f"Skipped {key}: every trail in the export is hidden, so the website copy was left alone.")
+            continue
+        body = ",\n".join(json.dumps(f, separators=(",", ":")) for f in features)
+        (DATA / key / "trails.json").write_text(
+            '{"type":"FeatureCollection","features":[\n' + body + "\n]}\n", encoding="utf-8")
+        for a in index:
+            if a["id"] == key:
+                a["miles"] = round(length[key] / 1609.344, 1)
+        print(f"{key}: {len(features)} segments, {length[key] / 1609.344:.1f} miles")
+    index_file.write_text(json.dumps(index, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    if unknown:
+        print("Not on the website, so skipped: " + ", ".join(sorted(unknown)))
 
 
 if __name__ == "__main__":

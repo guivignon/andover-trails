@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pole Hill Reservation | Andover trails</title>
+<meta name="claude:search" content="Website with an interactive trail map of Pole Hill Reservation in Andover, Massachusetts. Pick a trail to highlight it and see its length and blaze, switch between terrain and aerial photo, see your own position, follow a suggested loop, and find the entrances. Deep pine green page with paint-blaze markers. Hiking map, trail guide, walking map.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23123a2c'/%3E%3Crect x='6' y='2.5' width='4' height='11' fill='%23ffd21f'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<meta name="theme-color" content="#123a2c">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-area="pole-hill">
+
+<header>
+  <a class="brand" href="./">Andover trails</a>
+  <nav aria-label="Sections">
+    <a href="./">All areas</a>
+    <a href="#map-section">Map</a>
+    <a href="#loop">Loop</a>
+    <a href="#entrances">Entrances</a>
+    <a href="#making">How it's made</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero" id="map-section">
+    <div class="panel intro">
+      <h1>Pole Hill Reservation</h1>
+      <p class="lede">White pines, a 209 ft hilltop and an old woods road beside the Shawsheen River.</p>
+      <div id="uses"></div>
+      <p class="draft"><b>Draft map.</b> These trail lines have not been checked on the ground yet. Don't rely on them to find your way.</p>
+      <p id="offline" role="status" hidden></p>
+    </div>
+    <div class="panel list">
+      <h2 class="listhead">Pick a trail</h2>
+      <ul id="trails"><li class="wait">Loading trails…</li></ul>
+    </div>
+    <div class="mapwrap">
+      <div id="map" role="region" aria-label="Interactive map of Pole Hill trails"></div>
+      <button id="locate" aria-pressed="false" aria-label="Show my location" title="Show my location" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke="currentColor" stroke-width="2"/></svg></button>
+      <div class="tools">
+        <div class="seg" role="group" aria-label="Background">
+          <button id="bg-relief" aria-pressed="true">Terrain</button>
+          <button id="bg-aerial" aria-pressed="false">Aerial photo</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="show-unconfirmed" checked> Unconfirmed paths</label>
+        <label class="chk"><input type="checkbox" id="show-spots"> Spots to check</label>
+      </div>
+      <div id="info" aria-live="polite" hidden></div>
+    </div>
+  </section>
+
+  <section class="band loop" id="loop">
+    <div class="wrap two">
+      <div>
+        <h2>Along the river and over the hill</h2>
+        <p class="big"><span id="loop-len">About 1 mile</span></p>
+        <button class="cta" id="show-loop">Show the loop on the map</button>
+      </div>
+      <ol id="loop-steps">
+        <li><i class="blaze none"></i><span>Start at the end of Pole Hill Drive and turn left on the <b>Wood Trail</b>. Follow it down and along the river side.</span></li>
+        <li><i class="blaze marland"></i><span>Near the railroad, keep left to join the <b>Marland Trail</b>. The right branch goes onto MBTA property.</span></li>
+        <li><i class="blaze blue"></i><span>Turn left on the <b>Summit Trail</b> and climb to the 209 ft high point.</span></li>
+        <li><i class="blaze blue"></i><span>Stay on the Summit Trail down the far side of the hill.</span></li>
+        <li><i class="blaze red"></i><span>Go right on the <b>Dance Hall Trail</b>, then right on the Wood Trail to return to the start.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="band" id="entrances">
+    <div class="wrap">
+      <h2>Three ways in</h2>
+      <div class="ways">
+        <div>
+          <h3>Pole Hill Drive</h3>
+          <p>The main entrance, at the end of the street, and the place to park.</p>
+          <a href="https://www.google.com/maps/search/?api=1&query=Pole+Hill+Drive%2C+Andover%2C+MA">Open in Google Maps</a>
+        </div>
+        <div>
+          <h3>Marland Street</h3>
+          <p>The street ends at the Marland Trail, a short walk from the summit.</p>
+          <a href="https://www.google.com/maps/search/?api=1&query=Marland+Street%2C+Andover%2C+MA">Open in Google Maps</a>
+        </div>
+        <div>
+          <h3>Tewksbury Street</h3>
+          <p>A gate opens onto the town right of way, which runs behind the houses to the reservation.</p>
+          <a href="https://www.google.com/maps/search/?api=1&query=Tewksbury+Street+and+Pole+Hill+Drive%2C+Andover%2C+MA">Open in Google Maps</a>
+        </div>
+      </div>
+      <p class="note">Around 1900, people came here by train for picnics and dancing, and the place was called The Grove. The Andover Trails group tells <a href="https://www.andovertrails.org/pole-hill.html">the full story</a>.</p>
+    </div>
+  </section>
+
+  <section class="band making" id="making">
+    <div class="wrap two">
+      <figure>
+        <svg id="road" viewBox="0 0 1080 770" role="img" aria-label="Laser scan of the ground showing the woods road as a pale stripe. The old map line drifts off it and the redrawn line follows it.">
+          <image href="img/pole-hill/roadbed.jpg" width="1080" height="770"/>
+          <g transform="translate(0 -190)" fill="none" stroke-linejoin="round">
+            <polyline points="1076,960 1040,949 932,947 832,908 731,864 636,806 535,749 427,657 360,581 297,492 238,439 151,366 66,277 0,229" stroke="#e02b2f" stroke-width="7" stroke-dasharray="18 11"/>
+            <polyline points="1013,960 942,949 882,922 832,892 754,848 694,808 624,762 548,716 462,668 398,622 352,574 308,528 284,505 257,480 206,438 154,382 94,318 42,270 0,236" stroke="#123a2c" stroke-width="7"/>
+          </g>
+          <g font-size="34" font-weight="700" paint-order="stroke" stroke="#fff" stroke-width="9" stroke-linejoin="round">
+            <text x="560" y="478" fill="#123a2c">Redrawn line</text>
+            <text x="210" y="560" fill="#c0181d">Earlier line</text>
+          </g>
+        </svg>
+        <figcaption>Ground slope measured by laser from an aircraft. Flat ground is pale, steep ground is dark. The area shown is about 590 ft wide.</figcaption>
+      </figure>
+      <div>
+        <h2>The old road shows up from the air</h2>
+        <p>Laser scanning sees through the trees to the shape of the ground. At Pole Hill it shows the bed of the old woods road as a clean, pale stripe.</p>
+        <p>The line on OpenStreetMap drifted up to 19 ft from it along the Wood Trail. This map moves the trail back onto the road.</p>
+        <h3>Still to check on foot</h3>
+        <ul class="checks">
+          <li>Every trail line, by walking it with GPS. Turn on “Spots to check” on the map for the places in doubt.</li>
+          <li>The dashed paths, which are on OpenStreetMap but not on the Andover Trails map.</li>
+          <li>The dance hall and picnic table spots, which could be 30 ft or more out.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><b>Andover trails</b> is a personal project to make better maps of the trails in Andover, Massachusetts. It is not an official town map.</p>
+    <p>Trails, roads and water: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, under the Open Database License. Terrain, aerial photo and boundaries: <a href="https://www.mass.gov/orgs/massgis-bureau-of-geographic-information">MassGIS</a>. Trail names and blaze colors checked against <a href="https://www.andovertrails.org/pole-hill.html">Andover Trails</a>.</p>
+  </div>
+</footer>
+
+<script src="vendor/leaflet.js"></script>
+<script src="map.js"></script>
+</body>
+</html>

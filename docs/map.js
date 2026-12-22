@@ -1,8 +1,11 @@
 {
+  // Which area this page shows. Files are in data/<area>/ and img/<area>/.
+  const AREA = document.body.dataset.area || new URLSearchParams(location.search).get('a') || '';
+  const POLE_HILL = AREA === 'pole-hill';
   // How each trail is drawn. Trails without a known blaze get a map color of
   // their own. A trail that is not listed here still shows, in dark brown.
   const BLAZE = { Blue: '#2b7de0', Red: '#d9292e', Yellow: '#ffcb05', White: '#ffffff' };
-  const TRAILS = {
+  const TRAILS = !POLE_HILL ? { 'Bay Circuit Trail': { color: '#e8590c' } } : {
     'Wood Trail': { color: '#8a5a34', note: 'The old woods road, from the Pole Hill Drive side down along the river.' },
     'Marland Trail': { color: '#8e3f97', labelOn: 'PH-09', note: 'Runs south from Marland Street and forks near the river. The outer branch, by the railroad, goes onto MBTA property for about 270 ft.' },
     'Summit Trail': { note: 'Crosses the 209 ft high point between the Marland Trail and the Dance Hall Trail.' },
@@ -14,7 +17,8 @@
   };
   const LOOP = ['PH-05', 'PH-13', 'PH-18', 'PH-25', 'PH-34', 'PH-35', 'PH-32', 'PH-26', 'PH-21', 'PH-16', 'PH-15', 'PH-10', 'PH-08', 'PH-17', 'PH-23', 'PH-29'];
   const LOOP_TWICE = ['PH-05', 'PH-13', 'PH-18', 'PH-25']; // walked out and back
-  const OTHER = 'Unnamed paths';
+  const OTHER = POLE_HILL ? 'Unnamed paths' : 'Unnamed trails', DOUBTFUL = 'Unconfirmed paths';
+  const PALETTE = ['#8a5a34', '#8e3f97', '#0b7f8a', '#c2255c', '#2b7de0', '#5c7c0f', '#5f3dc4', '#b08900'];
 
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => {
@@ -25,7 +29,7 @@
   };
   const slug = s => s.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-');
   const miles = m => (m / 1609.344).toFixed(2) + ' mi';
-  const load = f => fetch('data/' + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); });
+  const load = f => fetch('data/' + AREA + '/' + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); });
   const flip = part => part.map(c => [c[1], c[0]]);
   const lengthOf = parts => parts.reduce((sum, p) => sum + p.slice(1).reduce((s, c, i) => s + L.latLng(p[i]).distanceTo(c), 0), 0);
 
@@ -37,9 +41,11 @@
     other: '<circle cx="11" cy="11" r="6" fill="#fff" stroke="#123a2c" stroke-width="3"/>',
   };
 
-  function start([base, trailData, places, spots]) {
+  function start([base, trailData, places, spots, about]) {
+    if (!POLE_HILL) document.title = about.title + ' | Andover trails';
+    showAbout(about);
     const narrow = innerWidth < 600;
-    const map = L.map('map', { zoomSnap: 0.25, zoomDelta: 0.5, minZoom: 15, maxZoom: 20, scrollWheelZoom: false,
+    const map = L.map('map', { zoomSnap: 0.25, zoomDelta: 0.5, minZoom: 12, maxZoom: 20, scrollWheelZoom: false,
       maxBounds: L.latLngBounds(base.bounds).pad(0.15), zoomControl: false });
     L.control.zoom({ position: 'topleft' }).addTo(map);
     L.control.scale({ position: 'bottomleft', metric: true }).addTo(map);
@@ -53,12 +59,14 @@
     const draw = {};
     for (const p of ['ctx', 'glow', 'trail']) draw[p] = L.svg({ pane: p, padding: 0.6 });
     const reserve = L.geoJSON(base.reservation_boundary);
-    map.fitBounds(reserve.getBounds().pad(narrow ? 0 : 0.03));
+    const all = L.latLngBounds(trailData.features.flatMap(f => (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates).flatMap(flip)));
+    map.fitBounds((POLE_HILL ? reserve.getBounds() : all).pad(narrow ? 0 : 0.03));
+    map.setMinZoom(Math.min(15, Math.floor(map.getZoom() * 4) / 4 - 0.5));
 
     // Background
     const images = {
-      relief: L.imageOverlay('img/relief.jpg', base.bounds, { pane: 'bg' }),
-      aerial: L.imageOverlay('img/aerial.jpg', base.bounds, { pane: 'bg' }),
+      relief: L.imageOverlay('img/' + AREA + '/relief.jpg', base.bounds, { pane: 'bg' }),
+      aerial: L.imageOverlay('img/' + AREA + '/aerial.jpg', base.bounds, { pane: 'bg' }),
     };
     const ctx = (name, style) => L.geoJSON(base[name], { pane: 'ctx', renderer: draw.ctx, interactive: false, style });
     const drawn = L.layerGroup([
@@ -66,8 +74,8 @@
       ctx('contours_10ft', f => ({ color: '#7d5b3d', weight: f.properties.elev_ft % 50 ? 0.7 : 1.5, opacity: 0.5 })),
       ctx('water', { color: '#4f9fc4', weight: 1, fillColor: '#a5d5ea', fillOpacity: 1 }),
       ctx('buildings', { stroke: false, fillColor: '#a39a90', fillOpacity: 0.65 }),
-      ctx('roads', { color: '#8b948f', weight: 9 }),
-      ctx('roads', { color: '#fff', weight: 7 }),
+      ctx('roads', f => ({ color: '#8b948f', weight: f.properties.minor ? 5 : 9 })),
+      ctx('roads', f => ({ color: '#fff', weight: f.properties.minor ? 3.5 : 7 })),
       ctx('railway', { color: '#3a3f3c', weight: 3, dashArray: '10 5' }),
     ]);
     const edge = ctx('reservation_boundary', { color: '#1f6b43', weight: 2.5, fill: false });
@@ -84,14 +92,16 @@
 
     // Trails
     const groups = new Map(), segments = [];
+    let picked = 0;
     const unconfirmed = L.layerGroup().addTo(map), known = L.layerGroup().addTo(map);
     for (const f of trailData.features) {
-      const p = f.properties, name = p.name || OTHER;
+      const p = f.properties, name = p.name || (p.unconfirmed && !POLE_HILL ? DOUBTFUL : OTHER);
       const parts = (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates).map(flip);
       const look = TRAILS[name] || {}, blaze = BLAZE[p.blaze_color];
-      const color = blaze || look.color || '#4a3a2c';
+      if (!groups.has(name) && !POLE_HILL && p.name && !look.color) TRAILS[name] = { color: PALETTE[picked++ % PALETTE.length] };
+      const color = blaze || TRAILS[name]?.color || (POLE_HILL ? '#4a3a2c' : '#b3261e');
       if (!groups.has(name)) groups.set(name, { name, color, blaze: p.blaze_color, note: look.note, segs: [], length: 0 });
-      const layer = p.unconfirmed ? unconfirmed : known, thin = !p.name;
+      const layer = p.unconfirmed ? unconfirmed : known, thin = !p.name && (POLE_HILL || p.unconfirmed);
       const opts = { pane: 'trail', renderer: draw.trail, noClip: true, smoothFactor: 0, lineCap: 'round' };
       const casing = L.polyline(parts, { ...opts, color: thin ? '#fff' : '#14261e', weight: thin ? 5 : 7.5, interactive: false }).addTo(layer);
       const line = L.polyline(parts, { ...opts, color: thin ? '#3c4a43' : color, weight: thin ? 2.5 : 4.5, dashArray: p.unconfirmed ? '6 6' : null, interactive: false }).addTo(layer);
@@ -115,7 +125,7 @@
       labels.push({ pts, text, cls, lift, id: 'label' + n++ });
     }
     for (const g of groups.values()) {
-      if (g.name === OTHER) continue;
+      if (g.name === OTHER || g.name === DOUBTFUL) continue;
       const longest = g.segs.find(s => s.id === TRAILS[g.name]?.labelOn) || g.segs.reduce((a, b) => b.length > a.length ? b : a);
       lineLabel(longest.parts, g.name, 'tl', -7);
     }
@@ -179,8 +189,9 @@
     document.fonts?.ready.then(drawLabels);
 
     // Places
+    const crowded = places.features.filter(f => f.properties.kind === 'Entrance').length > 5;
     for (const f of places.features) {
-      const p = f.properties, pin = el('div', 'pin' + (p.kind !== 'Entrance' ? ' minor' : narrow ? ' under' : ''));
+      const p = f.properties, pin = el('div', 'pin' + (p.kind !== 'Entrance' ? ' minor' : crowded ? ' minor many' : narrow ? ' under' : ''));
       pin.innerHTML = '<svg viewBox="0 0 22 22" aria-hidden="true">' + (glyph[p.kind] || glyph.other) + '</svg>';
       pin.append(el('span', '', (narrow ? p.name.replace(' entrance', '') : p.name) + (p.approx ? ' (approx.)' : '')));
       L.marker(flip([f.geometry.coordinates])[0], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: pin, iconSize: [22, 22] }) }).addTo(map);
@@ -220,13 +231,14 @@
     function select(name) {
       const g = groups.get(name);
       if (!g) return;
-      if (name === OTHER && !$('show-unconfirmed').checked) $('show-unconfirmed').click();
+      if ((name === OTHER && POLE_HILL || name === DOUBTFUL) && !$('show-unconfirmed').checked) $('show-unconfirmed').click();
       press(name);
-      show(name, [miles(g.length), g.blaze ? g.blaze.toLowerCase() + ' blazes' : ''].filter(Boolean).join(', ') + '. ' + (g.note || ''), g.segs);
+      show(name, [miles(g.length) + (POLE_HILL ? '' : ' on this map'), g.blaze ? g.blaze.toLowerCase() + ' blazes' : ''].filter(Boolean).join(', ') + '. ' + (g.note || ''), g.segs);
       remember(slug(name));
     }
     map.on('click', () => !$('info').hidden && clear());
 
+    if (POLE_HILL) {
     const loop = segments.filter(s => LOOP.includes(s.id));
     const loopLength = loop.reduce((sum, s) => sum + s.length * (LOOP_TWICE.includes(s.id) ? 2 : 1), 0);
     if (loop.length === LOOP.length) $('loop-len').textContent = (loopLength / 1609.344).toFixed(1) + ' miles';
@@ -237,6 +249,7 @@
       show('Along the river and over the hill', miles(loopLength) + ' from the Pole Hill Drive entrance.', loop);
       $('map').scrollIntoView({ block: 'center' });
     };
+    }
 
     // Spots to check in person
     const spotLayer = L.layerGroup();
@@ -283,7 +296,7 @@
       if (area.contains(e.latlng)) {
         if (first) map.setView(e.latlng, Math.max(map.getZoom(), 18));
         else if (follow) map.panTo(e.latlng);
-      } else if (first) card('You are off this map', 'About ' + (e.latlng.distanceTo(area.getCenter()) / 1609.344).toFixed(1) + ' miles from Pole Hill. Your dot will show when you get there.');
+      } else if (first) card('You are off this map', 'About ' + (e.latlng.distanceTo(area.getCenter()) / 1609.344).toFixed(1) + ' miles from the middle of it. Your dot will show when you get there.');
     });
     map.on('locationerror', e => {
       if (e.code === 1) {
@@ -294,12 +307,15 @@
 
     // Trail list
     const other = groups.get(OTHER);
-    if (other) other.note = 'Short connecting paths. The dashed ones are not on the Andover Trails map and may not be real trails.';
-    const rows = [...groups.values()].sort((a, b) => (a === other) - (b === other) || !a.blaze - !b.blaze || b.length - a.length);
+    const doubt = groups.get(DOUBTFUL);
+    if (doubt) doubt.note = 'On OpenStreetMap, but not on the other maps checked. They may not be real trails.';
+    if (other) other.note = !POLE_HILL ? 'Trails with no name on the maps checked.' : 'Short connecting paths. The dashed ones are not on the Andover Trails map and may not be real trails.';
+    const rows = [...groups.values()].sort((a, b) => (a === doubt) - (b === doubt) || (a === other) - (b === other) || !a.blaze - !b.blaze || b.length - a.length);
     $('trails').replaceChildren(...rows.map(g => {
-      const li = el('li'), b = el('button'), name = el('span', '', g.name), mark = el('i', 'blaze' + (g === other ? ' dash' : ''));
+      const li = el('li'), b = el('button'), name = el('span', '', g.name), mark = el('i', 'blaze' + (g === doubt || (g === other && POLE_HILL) ? ' dash' : ''));
       mark.style.setProperty('--c', g.color);
-      name.append(el('small', '', g === other ? 'Some unconfirmed' : g.blaze ? g.blaze + ' blazes' : 'Blaze not known'));
+      const sub = g === doubt ? 'Dashed on the map' : g === other ? (POLE_HILL ? 'Some unconfirmed' : '') : g.blaze ? g.blaze + ' blazes' : POLE_HILL ? 'Blaze not known' : '';
+      if (sub) name.append(el('small', '', sub));
       b.dataset.name = g.name;
       b.setAttribute('aria-pressed', 'false');
       b.append(mark, name, el('span', 'len', miles(g.length)));
@@ -314,15 +330,51 @@
     new ResizeObserver(() => map.invalidateSize()).observe($('map'));
   }
 
+  // What the area is like, and what it is good for.
+  const VERDICT = { yes: 'Good', ok: 'Fair', no: 'Not allowed', ask: 'Check first' };
+  const verdict = (k, u) => k === 'bike' && u.ok === 'yes' ? 'Allowed' : VERDICT[u.ok];
+  function link(name, url) { const a = el('a', '', name); if (/^https:/.test(url)) a.href = url; return a; }
+  function showAbout(a) {
+    const uses = [['walk', 'Walking'], ['run', 'Running'], ['bike', 'Biking']];
+    $('uses').replaceChildren(...uses.map(([k, label]) => {
+      const u = el('span', 'use ' + a.uses[k].ok);
+      u.append(el('b', '', label), el('span', '', verdict(k, a.uses[k])));
+      return u;
+    }));
+    if ($('about')) {
+      $('title').textContent = a.title;
+      $('lede').textContent = a.lede;
+      $('alerts').replaceChildren(...a.alerts.map(t => el('li', '', t)));
+      $('alerts').hidden = !a.alerts.length;
+      $('description').textContent = a.description;
+      $('manager').textContent = 'Looked after by ' + a.manager + '.';
+      $('parking').textContent = a.parking;
+      const credit = $('credit');
+      credit.replaceChildren('Summarized from ');
+      a.sources.forEach((s, i) => credit.append(i ? (i === a.sources.length - 1 ? ' and ' : ', ') : '', link(s.name, s.url)));
+      credit.append('. The full descriptions are their work.');
+    }
+    $('use-notes')?.replaceChildren(...uses.filter(([k]) => a.uses[k].why).map(([k, label]) => {
+      const li = el('li'), u = a.uses[k];
+      li.append(el('b', '', label + ': ' + verdict(k, u).toLowerCase() + '. '), u.why, ' ');
+      if (u.source) li.append(link('Source: ' + u.source.name, u.source.url));
+      return li;
+    }));
+  }
+
+  const AREA_FILES = ['basemap', 'trails', 'places', 'check-spots', 'about'].map(f => 'data/' + AREA + '/' + f + '.json')
+    .concat(['relief', 'aerial'].map(f => 'img/' + AREA + '/' + f + '.jpg'), location.pathname + location.search);
+
   // Keep a copy on the phone, so the map opens without signal.
   if ('serviceWorker' in navigator && self === top) {
-    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
-      $('offline').textContent = 'Saved on this device. The map opens without signal.';
+    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)
+      .then(() => caches.open('andover-trails')).then(c => c.addAll(AREA_FILES)).then(() => {
+      $('offline').textContent = 'Saved on this device. This area opens without signal.';
       $('offline').hidden = false;
     }).catch(err => console.warn('Offline copy not saved', err));
   }
 
-  Promise.all(['basemap.json', 'trails.json', 'places.json', 'check-spots.json'].map(load)).then(start).catch(err => {
+  Promise.all(['basemap.json', 'trails.json', 'places.json', 'check-spots.json', 'about.json'].map(load)).then(start).catch(err => {
     console.error(err);
     $('trails').replaceChildren(el('li', 'wait', 'The map could not load. Reload the page to try again.'));
   });
