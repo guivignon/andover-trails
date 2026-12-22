@@ -13,8 +13,8 @@ import pathlib
 import sys
 
 KEEP = ["trail_id", "name", "blaze_color", "trail_type", "status"]
-# Left off the website for now. Take an id out of this set to show it again.
-LEAVE_OUT = {"PH-33"}  # outer branch of the Marland Trail
+# Left off the website for now. Add a trail_id such as "PH-02" to hide it.
+LEAVE_OUT = set()
 OUT = pathlib.Path(__file__).resolve().parent.parent / "docs" / "data" / "trails.json"
 
 

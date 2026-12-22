@@ -4,7 +4,7 @@
   const BLAZE = { Blue: '#2b7de0', Red: '#d9292e', Yellow: '#ffcb05', White: '#ffffff' };
   const TRAILS = {
     'Wood Trail': { color: '#8a5a34', note: 'The old woods road, from the Pole Hill Drive side down along the river.' },
-    'Marland Trail': { color: '#8e3f97', labelOn: 'PH-09', note: 'Runs south from Marland Street and down to the woods road near the river.' },
+    'Marland Trail': { color: '#8e3f97', labelOn: 'PH-09', note: 'Runs south from Marland Street and forks near the river. The outer branch, by the railroad, goes onto MBTA property for about 270 ft.' },
     'Summit Trail': { note: 'Crosses the 209 ft high point between the Marland Trail and the Dance Hall Trail.' },
     'Dance Hall Trail': { labelOn: 'PH-23', note: 'Passes near the site of the old dance hall and down to the river side.' },
     "John's Trail": { note: 'Curves around the south and east sides of the hill.' },
@@ -33,6 +33,7 @@
     Entrance: '<rect x="2" y="2" width="18" height="18" rx="3" fill="#123a2c" stroke="#fff" stroke-width="2"/><path d="M7 11h8M11.5 7.500l3.500 3.500-3.500 3.500" stroke="#fff" stroke-width="2" fill="none"/>',
     Viewpoint: '<path d="M11 3l9 16H2z" fill="#123a2c" stroke="#fff" stroke-width="2"/>',
     'River access': '<circle cx="11" cy="11" r="9" fill="#0b7f8a" stroke="#fff" stroke-width="2"/><path d="M5 11q3-3 6 0t6 0" stroke="#fff" stroke-width="2" fill="none"/>',
+    Caution: '<path d="M11 2l10 18H1z" fill="#ffd21f" stroke="#231c00" stroke-width="2" stroke-linejoin="round"/><path d="M11 8v6M11 16v2" stroke="#231c00" stroke-width="2"/>',
     other: '<circle cx="11" cy="11" r="6" fill="#fff" stroke="#123a2c" stroke-width="3"/>',
   };
 
@@ -203,7 +204,7 @@
       highlight(segs);
       card(title, text);
       const b = L.latLngBounds(segs.flatMap(s => s.parts.flat()));
-      map.flyToBounds(b, { paddingTopLeft: [40, 70], paddingBottomRight: [40, 150], maxZoom: 18, duration: 0.6, animate: !matchMedia('(prefers-reduced-motion:reduce)').matches });
+      map.flyToBounds(b, { paddingTopLeft: [40, 70], paddingBottomRight: [40, narrow ? 220 : 150], maxZoom: 18, duration: 0.6, animate: !matchMedia('(prefers-reduced-motion:reduce)').matches });
     }
     function press(name) {
       chosen = name;
