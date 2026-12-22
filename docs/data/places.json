@@ -1,0 +1,126 @@
+{
+"type": "FeatureCollection",
+"name": "places",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"name": "Pole Hill Drive entrance",
+"kind": "Entrance",
+"approx": false
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-71.1639448,
+42.6227746
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Tewksbury Street gate",
+"kind": "Entrance",
+"approx": false
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-71.163096,
+42.6251271
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Marland Street entrance",
+"kind": "Entrance",
+"approx": false
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-71.1610321,
+42.6226581
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "High point",
+"kind": "Viewpoint",
+"approx": false
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-71.1622315,
+42.6223173
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Old oval track",
+"kind": "Historic",
+"approx": false
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-71.162061,
+42.6194473
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Canoe launch",
+"kind": "River access",
+"approx": false
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-71.1611133,
+42.6188864
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Old dance hall site",
+"kind": "Historic",
+"approx": true
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-71.1621501,
+42.621032
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Picnic table",
+"kind": "Picnic",
+"approx": true
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-71.1613528,
+42.6196793
+]
+}
+}
+]
+}

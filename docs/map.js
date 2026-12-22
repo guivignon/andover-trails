@@ -1,0 +1,328 @@
+{
+  // How each trail is drawn. Trails without a known blaze get a map color of
+  // their own. A trail that is not listed here still shows, in dark brown.
+  const BLAZE = { Blue: '#2b7de0', Red: '#d9292e', Yellow: '#ffcb05', White: '#ffffff' };
+  const TRAILS = {
+    'Wood Trail': { color: '#8a5a34', note: 'The old woods road, from the Pole Hill Drive side down along the river.' },
+    'Marland Trail': { color: '#8e3f97', labelOn: 'PH-09', note: 'Runs south from Marland Street and down to the woods road near the river.' },
+    'Summit Trail': { note: 'Crosses the 209 ft high point between the Marland Trail and the Dance Hall Trail.' },
+    'Dance Hall Trail': { labelOn: 'PH-23', note: 'Passes near the site of the old dance hall and down to the river side.' },
+    "John's Trail": { note: 'Curves around the south and east sides of the hill.' },
+    'White Trail': { note: 'Climbs from the Wood Trail to the Summit Trail.' },
+    'Town Right of Way': { color: '#5d6b64', note: 'Links Tewksbury Street to the reservation, running past house lots. Please stay on the path.' },
+    'Canoe launch path': { color: '#0b7f8a', note: 'Short path from the woods road to the river.' },
+  };
+  const LOOP = ['PH-05', 'PH-13', 'PH-18', 'PH-25', 'PH-34', 'PH-35', 'PH-32', 'PH-26', 'PH-21', 'PH-16', 'PH-15', 'PH-10', 'PH-08', 'PH-17', 'PH-23', 'PH-29'];
+  const LOOP_TWICE = ['PH-05', 'PH-13', 'PH-18', 'PH-25']; // walked out and back
+  const OTHER = 'Unnamed paths';
+
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const slug = s => s.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-');
+  const miles = m => (m / 1609.344).toFixed(2) + ' mi';
+  const load = f => fetch('data/' + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); });
+  const flip = part => part.map(c => [c[1], c[0]]);
+  const lengthOf = parts => parts.reduce((sum, p) => sum + p.slice(1).reduce((s, c, i) => s + L.latLng(p[i]).distanceTo(c), 0), 0);
+
+  const glyph = {
+    Entrance: '<rect x="2" y="2" width="18" height="18" rx="3" fill="#123a2c" stroke="#fff" stroke-width="2"/><path d="M7 11h8M11.5 7.500l3.500 3.500-3.500 3.500" stroke="#fff" stroke-width="2" fill="none"/>',
+    Viewpoint: '<path d="M11 3l9 16H2z" fill="#123a2c" stroke="#fff" stroke-width="2"/>',
+    'River access': '<circle cx="11" cy="11" r="9" fill="#0b7f8a" stroke="#fff" stroke-width="2"/><path d="M5 11q3-3 6 0t6 0" stroke="#fff" stroke-width="2" fill="none"/>',
+    other: '<circle cx="11" cy="11" r="6" fill="#fff" stroke="#123a2c" stroke-width="3"/>',
+  };
+
+  function start([base, trailData, places, spots]) {
+    const narrow = innerWidth < 600;
+    const map = L.map('map', { zoomSnap: 0.25, zoomDelta: 0.5, minZoom: 15, maxZoom: 20, scrollWheelZoom: false,
+      maxBounds: L.latLngBounds(base.bounds).pad(0.15), zoomControl: false });
+    L.control.zoom({ position: 'topleft' }).addTo(map);
+    L.control.scale({ position: 'bottomleft', metric: true }).addTo(map);
+    map.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, MassGIS');
+    // The wheel scrolls the page until the reader starts using the map.
+    map.on('click dragstart', () => map.scrollWheelZoom.enable());
+    $('map').addEventListener('mouseleave', () => map.scrollWheelZoom.disable());
+
+    ['bg', 'ctx', 'glow', 'trail', 'text'].forEach((n, i) => { map.createPane(n).style.zIndex = 300 + i * 20; });
+    map.getPane('text').style.pointerEvents = 'none';
+    const draw = {};
+    for (const p of ['ctx', 'glow', 'trail']) draw[p] = L.svg({ pane: p, padding: 0.6 });
+    const reserve = L.geoJSON(base.reservation_boundary);
+    map.fitBounds(reserve.getBounds().pad(narrow ? 0 : 0.03));
+
+    // Background
+    const images = {
+      relief: L.imageOverlay('img/relief.jpg', base.bounds, { pane: 'bg' }),
+      aerial: L.imageOverlay('img/aerial.jpg', base.bounds, { pane: 'bg' }),
+    };
+    const ctx = (name, style) => L.geoJSON(base[name], { pane: 'ctx', renderer: draw.ctx, interactive: false, style });
+    const drawn = L.layerGroup([
+      ctx('open_space', { stroke: false, fillColor: '#4d9a5f', fillOpacity: 0.22 }),
+      ctx('contours_10ft', f => ({ color: '#7d5b3d', weight: f.properties.elev_ft % 50 ? 0.7 : 1.5, opacity: 0.5 })),
+      ctx('water', { color: '#4f9fc4', weight: 1, fillColor: '#a5d5ea', fillOpacity: 1 }),
+      ctx('buildings', { stroke: false, fillColor: '#a39a90', fillOpacity: 0.65 }),
+      ctx('roads', { color: '#8b948f', weight: 9 }),
+      ctx('roads', { color: '#fff', weight: 7 }),
+      ctx('railway', { color: '#3a3f3c', weight: 3, dashArray: '10 5' }),
+    ]);
+    const edge = ctx('reservation_boundary', { color: '#1f6b43', weight: 2.5, fill: false });
+    function background(name) {
+      for (const k in images) k === name ? images[k].addTo(map) : images[k].remove();
+      name === 'relief' ? drawn.addTo(map) : drawn.remove();
+      edge.remove().addTo(map).setStyle({ color: name === 'relief' ? '#1f6b43' : '#c8ffd9' });
+      $('bg-relief').setAttribute('aria-pressed', name === 'relief');
+      $('bg-aerial').setAttribute('aria-pressed', name === 'aerial');
+    }
+    $('bg-relief').onclick = () => background('relief');
+    $('bg-aerial').onclick = () => background('aerial');
+    background('relief');
+
+    // Trails
+    const groups = new Map(), segments = [];
+    const unconfirmed = L.layerGroup().addTo(map), known = L.layerGroup().addTo(map);
+    for (const f of trailData.features) {
+      const p = f.properties, name = p.name || OTHER;
+      const parts = (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates).map(flip);
+      const look = TRAILS[name] || {}, blaze = BLAZE[p.blaze_color];
+      const color = blaze || look.color || '#4a3a2c';
+      if (!groups.has(name)) groups.set(name, { name, color, blaze: p.blaze_color, note: look.note, segs: [], length: 0 });
+      const layer = p.unconfirmed ? unconfirmed : known, thin = !p.name;
+      const opts = { pane: 'trail', renderer: draw.trail, noClip: true, smoothFactor: 0, lineCap: 'round' };
+      const casing = L.polyline(parts, { ...opts, color: thin ? '#fff' : '#14261e', weight: thin ? 5 : 7.5, interactive: false }).addTo(layer);
+      const line = L.polyline(parts, { ...opts, color: thin ? '#3c4a43' : color, weight: thin ? 2.5 : 4.5, dashArray: p.unconfirmed ? '6 6' : null, interactive: false }).addTo(layer);
+      const hit = L.polyline(parts, { ...opts, color: '#000', opacity: 0, weight: 24 }).addTo(layer);
+      const seg = { id: p.trail_id, name, parts, length: lengthOf(parts), layers: [casing, line] };
+      hit.on('click', e => { L.DomEvent.stopPropagation(e); select(name); });
+      hit.bindTooltip(document.createTextNode(p.unconfirmed ? 'Unconfirmed path' : p.name || 'Unnamed path').textContent.replace(/[&<]/g, ''), { sticky: true });
+      segments.push(seg);
+      const g = groups.get(name);
+      g.segs.push(seg);
+      g.length += seg.length;
+    }
+    $('show-unconfirmed').onchange = e => e.target.checked ? unconfirmed.addTo(map) : unconfirmed.remove();
+
+    // Names that follow their line
+    const labels = [];
+    let n = 0;
+    function lineLabel(parts, text, cls, lift) {
+      let pts = parts.reduce((a, b) => lengthOf([b]) > lengthOf([a]) ? b : a);
+      if (pts[0][1] > pts[pts.length - 1][1]) pts = [...pts].reverse();
+      labels.push({ pts, text, cls, lift, id: 'label' + n++ });
+    }
+    for (const g of groups.values()) {
+      if (g.name === OTHER) continue;
+      const longest = g.segs.find(s => s.id === TRAILS[g.name]?.labelOn) || g.segs.reduce((a, b) => b.length > a.length ? b : a);
+      lineLabel(longest.parts, g.name, 'tl', -7);
+    }
+    const roads = {};
+    for (const f of base.roads.features) {
+      if (!f.properties.name) continue;
+      const parts = (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates).map(flip);
+      const r = roads[f.properties.name];
+      if (!r || lengthOf(parts) > lengthOf(r)) roads[f.properties.name] = parts;
+    }
+    for (const name in roads) lineLabel(roads[name], name, 'rl', 4);
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'leaflet-zoom-hide');
+    svg.style.cssText = 'position:absolute;overflow:visible;width:1px;height:1px';
+    map.getPane('text').append(svg);
+    // A gently smoothed stretch in the middle of the line, so letters don't collide at bends.
+    function labelPath(pts, letters) {
+      const px = pts.map(c => map.latLngToLayerPoint(c)), even = [];
+      let carry = 0;
+      for (let i = 1; i < px.length; i++) {
+        const a = px[i - 1], d = a.distanceTo(px[i]);
+        for (; carry <= d; carry += 4) even.push(a.add(px[i].subtract(a).multiplyBy(carry / (d || 1))));
+        carry -= d;
+      }
+      const total = even.length * 4;
+      if (total < letters * 7.5 + 12) return null; // no room at this zoom
+      const room = Math.min(total, letters * 8.5 + 40);
+      const from = Math.floor((total - room) / 8), mid = even.slice(from, from + Math.ceil(room / 4));
+      const w = 14;
+      const soft = mid.map((_, i) => {
+        const r = Math.min(w, i, mid.length - 1 - i), near = mid.slice(i - r, i + r + 1);
+        return near.reduce((s, q) => s.add(q), L.point(0, 0)).divideBy(near.length);
+      });
+      return 'M' + soft.map(q => q.x.toFixed(1) + ' ' + q.y.toFixed(1)).join('L');
+    }
+    function drawLabels() {
+      svg.replaceChildren();
+      for (const l of labels) {
+        const d = labelPath(l.pts, l.text.length);
+        if (!d) continue;
+        const path = document.createElementNS(NS, 'path'), text = document.createElementNS(NS, 'text'), tp = document.createElementNS(NS, 'textPath');
+        path.id = l.id;
+        path.setAttribute('fill', 'none');
+        path.setAttribute('d', d);
+        text.setAttribute('class', l.cls);
+        text.setAttribute('dy', l.lift);
+        text.setAttribute('text-anchor', 'middle');
+        tp.setAttribute('href', '#' + l.id);
+        tp.setAttribute('startOffset', '50%');
+        tp.textContent = l.text;
+        text.append(tp);
+        const halo = text.cloneNode(true);
+        halo.classList.add('halo');
+        svg.append(path, halo, text);
+      }
+      $('map').classList.toggle('far', map.getZoom() < 17);
+    }
+    map.on('zoomend viewreset', drawLabels);
+    drawLabels();
+    document.fonts?.ready.then(drawLabels);
+
+    // Places
+    for (const f of places.features) {
+      const p = f.properties, pin = el('div', 'pin' + (p.kind !== 'Entrance' ? ' minor' : narrow ? ' under' : ''));
+      pin.innerHTML = '<svg viewBox="0 0 22 22" aria-hidden="true">' + (glyph[p.kind] || glyph.other) + '</svg>';
+      pin.append(el('span', '', (narrow ? p.name.replace(' entrance', '') : p.name) + (p.approx ? ' (approx.)' : '')));
+      L.marker(flip([f.geometry.coordinates])[0], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: pin, iconSize: [22, 22] }) }).addTo(map);
+    }
+
+    // Choosing a trail or the loop
+    let glow = null, chosen = null;
+    function highlight(segs) {
+      glow?.remove();
+      glow = segs && L.polyline(segs.flatMap(s => s.parts), { pane: 'glow', renderer: draw.glow, color: '#ff8a00', weight: 17, opacity: 0.85, interactive: false }).addTo(map);
+      for (const s of segments) for (const l of s.layers) l.setStyle({ opacity: !segs || segs.includes(s) ? 1 : 0.35 });
+    }
+    function card(title, text) {
+      const close = el('button', '', '×');
+      close.setAttribute('aria-label', 'Clear selection');
+      close.onclick = clear;
+      $('info').replaceChildren(el('b', '', title), el('div', '', text), close);
+      $('info').hidden = false;
+    }
+    function show(title, text, segs) {
+      highlight(segs);
+      card(title, text);
+      const b = L.latLngBounds(segs.flatMap(s => s.parts.flat()));
+      map.flyToBounds(b, { paddingTopLeft: [40, 70], paddingBottomRight: [40, 150], maxZoom: 18, duration: 0.6, animate: !matchMedia('(prefers-reduced-motion:reduce)').matches });
+    }
+    function press(name) {
+      chosen = name;
+      for (const b of document.querySelectorAll('#trails button')) b.setAttribute('aria-pressed', b.dataset.name === name);
+    }
+    function remember(hash) { try { history.replaceState(null, '', '#' + hash); } catch { /* the link just won't update */ } }
+    function clear() {
+      highlight(null);
+      press(null);
+      $('info').hidden = true;
+      remember('map-section');
+    }
+    function select(name) {
+      const g = groups.get(name);
+      if (!g) return;
+      if (name === OTHER && !$('show-unconfirmed').checked) $('show-unconfirmed').click();
+      press(name);
+      show(name, [miles(g.length), g.blaze ? g.blaze.toLowerCase() + ' blazes' : ''].filter(Boolean).join(', ') + '. ' + (g.note || ''), g.segs);
+      remember(slug(name));
+    }
+    map.on('click', () => !$('info').hidden && clear());
+
+    const loop = segments.filter(s => LOOP.includes(s.id));
+    const loopLength = loop.reduce((sum, s) => sum + s.length * (LOOP_TWICE.includes(s.id) ? 2 : 1), 0);
+    if (loop.length === LOOP.length) $('loop-len').textContent = (loopLength / 1609.344).toFixed(1) + ' miles';
+    else { $('loop').hidden = true; } // a loop segment was renamed or removed in QGIS
+    $('show-loop').onclick = () => {
+      press(null);
+      chosen = 'loop';
+      show('Along the river and over the hill', miles(loopLength) + ' from the Pole Hill Drive entrance.', loop);
+      $('map').scrollIntoView({ block: 'center' });
+    };
+
+    // Spots to check in person
+    const spotLayer = L.layerGroup();
+    for (const f of spots.features) {
+      const p = f.properties;
+      if (f.geometry.type !== 'Point') {
+        L.polyline(flip(f.geometry.coordinates), { pane: 'trail', renderer: draw.trail, color: '#6a1fb0', weight: 3, dashArray: '4 6', interactive: false }).addTo(spotLayer);
+        continue;
+      }
+      L.marker(flip([f.geometry.coordinates])[0], { title: p.title, alt: 'Spot ' + p.num, icon: L.divIcon({ className: '', html: el('div', 'spot', p.num), iconSize: [28, 28] }) })
+        .on('click', () => { highlight(null); press(null); card(p.num + '. ' + p.title, p.text); }).addTo(spotLayer);
+    }
+    $('show-spots').onchange = e => e.target.checked ? spotLayer.addTo(map) : spotLayer.remove();
+
+    // Your position. Browsers only allow this on the site's own https address.
+    let watching = false, follow = false, me = null, ring = null;
+    const area = L.latLngBounds(base.bounds);
+    if (navigator.geolocation && isSecureContext && self === top) $('locate').hidden = false;
+    function stopLocating() {
+      map.stopLocate();
+      me?.remove(); ring?.remove();
+      me = ring = null;
+      watching = follow = false;
+      $('locate').setAttribute('aria-pressed', 'false');
+    }
+    $('locate').onclick = () => {
+      if (watching && (follow || !me)) return stopLocating();
+      follow = true;
+      if (watching) return map.setView(me.getLatLng());
+      watching = true;
+      $('locate').setAttribute('aria-pressed', 'true');
+      map.locate({ watch: true, enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+    };
+    map.on('dragstart', () => { follow = false; });
+    map.on('locationfound', e => {
+      if (!watching) return;
+      const first = !me;
+      if (first) {
+        ring = L.circle(e.latlng, { pane: 'glow', renderer: draw.glow, radius: e.accuracy, color: '#0a5cff', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(map);
+        me = L.marker(e.latlng, { interactive: false, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', html: el('div', 'me'), iconSize: [20, 20] }) }).addTo(map);
+      }
+      me.setLatLng(e.latlng);
+      ring.setLatLng(e.latlng).setRadius(e.accuracy);
+      if (area.contains(e.latlng)) {
+        if (first) map.setView(e.latlng, Math.max(map.getZoom(), 18));
+        else if (follow) map.panTo(e.latlng);
+      } else if (first) card('You are off this map', 'About ' + (e.latlng.distanceTo(area.getCenter()) / 1609.344).toFixed(1) + ' miles from Pole Hill. Your dot will show when you get there.');
+    });
+    map.on('locationerror', e => {
+      if (e.code === 1) {
+        stopLocating();
+        card('Location is turned off', 'Allow location for this site in your browser or phone settings, then try again.');
+      } else if (!me) card('No position yet', 'Still looking. It can take a minute under trees.');
+    });
+
+    // Trail list
+    const other = groups.get(OTHER);
+    if (other) other.note = 'Short connecting paths. The dashed ones are not on the Andover Trails map and may not be real trails.';
+    const rows = [...groups.values()].sort((a, b) => (a === other) - (b === other) || !a.blaze - !b.blaze || b.length - a.length);
+    $('trails').replaceChildren(...rows.map(g => {
+      const li = el('li'), b = el('button'), name = el('span', '', g.name), mark = el('i', 'blaze' + (g === other ? ' dash' : ''));
+      mark.style.setProperty('--c', g.color);
+      name.append(el('small', '', g === other ? 'Some unconfirmed' : g.blaze ? g.blaze + ' blazes' : 'Blaze not known'));
+      b.dataset.name = g.name;
+      b.setAttribute('aria-pressed', 'false');
+      b.append(mark, name, el('span', 'len', miles(g.length)));
+      b.onclick = () => chosen === g.name ? clear() : select(g.name);
+      li.append(b);
+      return li;
+    }));
+
+    const fromHash = () => { const g = rows.find(r => slug(r.name) === location.hash.slice(1)); if (g && g.name !== chosen) select(g.name); };
+    addEventListener('hashchange', fromHash);
+    fromHash();
+    new ResizeObserver(() => map.invalidateSize()).observe($('map'));
+  }
+
+  // Keep a copy on the phone, so the map opens without signal.
+  if ('serviceWorker' in navigator && self === top) {
+    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+      $('offline').textContent = 'Saved on this device. The map opens without signal.';
+      $('offline').hidden = false;
+    }).catch(err => console.warn('Offline copy not saved', err));
+  }
+
+  Promise.all(['basemap.json', 'trails.json', 'places.json', 'check-spots.json'].map(load)).then(start).catch(err => {
+    console.error(err);
+    $('trails').replaceChildren(el('li', 'wait', 'The map could not load. Reload the page to try again.'));
+  });
+}

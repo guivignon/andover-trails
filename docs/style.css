@@ -1,0 +1,119 @@
+@font-face{font-family:"National Park";src:url(vendor/national-park.woff2) format("woff2");font-weight:400 800;font-display:swap}
+:root{
+  color-scheme:light dark;
+  --pine:#123a2c; --pine2:#1c4d3b; --on:#f2f7f3; --on2:#bcd2c5;
+  --sun:#ffd21f;
+  --bg:light-dark(#fff,#0b1c15); --ink:light-dark(#14261e,#e8f0ea); --soft:light-dark(#4b5f55,#a9beb2);
+  --link:light-dark(#0f5a3d,#8fd9b2); --rule:light-dark(#cfdbd3,#2b4a3c);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "National Park","Trebuchet MS",sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,3.6vw,48px);font-weight:800}
+h2{font-size:clamp(28px,3.2vw,40px);font-weight:800}
+h3{font-size:21px;font-weight:800}
+p{margin:0}
+a{color:var(--link);text-underline-offset:3px}
+button,input{font:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 24px;padding:4px 20px;background:var(--pine);color:var(--on)}
+header a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+header a:hover{text-decoration:underline}
+.brand{font-weight:800;font-size:20px}
+nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
+
+/* map and trail list */
+.hero{display:grid;background:var(--pine);color:var(--on)}
+.panel{padding:0 20px}
+.intro{padding-block:12px 18px}
+.list{padding-bottom:20px;order:1}
+.lede{margin-top:10px;font-size:18px;color:var(--on2)}
+.draft{margin-top:14px;padding:10px 12px;background:var(--sun);color:#231c00;font-size:15px;line-height:1.4;border-radius:4px}
+.listhead{font-size:18px;margin-top:16px}
+#trails{list-style:none;margin:6px 0 0;padding:0}
+#trails button{display:grid;grid-template-columns:12px 1fr auto;gap:0 14px;align-items:center;width:100%;min-height:46px;padding:5px 8px;margin:0;border:0;border-radius:4px;background:none;color:inherit;text-align:left;cursor:pointer;line-height:1.25}
+#trails button:hover{background:var(--pine2)}
+#trails button[aria-pressed=true]{background:var(--on);color:#14261e}
+#trails small{display:block;font-size:14px;opacity:.8}
+#trails .len{font-variant-numeric:tabular-nums;font-size:15px}
+.blaze{display:block;width:11px;height:32px;border-radius:1px;background:var(--c);border:1px solid #0006}
+.blaze.none{background:#8a5a34}.blaze.marland{background:#8e3f97}.blaze.blue{background:#2b7de0}.blaze.red{background:#d9292e}
+.blaze.dash{background:repeating-linear-gradient(#cfd8d3 0 7px,transparent 7px 12px);border:0}
+
+.mapwrap{position:relative;height:66vh;height:66svh;min-height:400px;isolation:isolate}
+#map{position:absolute;inset:0;background:#dfe6e0;font:inherit}
+.tools{position:absolute;z-index:1000;top:10px;right:10px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:calc(100% - 70px);font-size:15px;color:#14261e}
+#locate{position:absolute;z-index:1000;top:110px;left:12px;width:44px;height:44px;padding:9px;border:0;border-radius:4px;background:#fff;color:#14261e;box-shadow:0 1px 4px #0005;cursor:pointer}
+#locate[hidden]{display:none}
+#locate[aria-pressed=true]{background:#0a5cff;color:#fff}
+#locate svg{display:block}
+#offline{margin-top:10px;font-size:15px;color:var(--on2)}
+.me{width:20px;height:20px;border-radius:50%;background:#0a5cff;border:3px solid #fff;box-shadow:0 0 5px #000a}
+.spot{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#6a1fb0;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px #0008;font:700 14px/1 "National Park",sans-serif}
+.seg{display:flex;background:#fff;border-radius:4px;overflow:hidden;box-shadow:0 1px 4px #0005}
+.seg button{border:0;background:#fff;color:#14261e;padding:0 12px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--pine);color:#fff}
+.seg button:focus-visible{outline-offset:-4px}
+.chk{display:flex;align-items:center;gap:8px;background:#fff;padding:0 12px;min-height:44px;border-radius:4px;box-shadow:0 1px 4px #0005;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:#123a2c;margin:0}
+#info{position:absolute;z-index:1000;left:10px;right:10px;bottom:66px;max-width:440px;background:#fff;color:#14261e;border-radius:4px;box-shadow:0 2px 10px #0006;padding:12px 52px 12px 14px;font-size:15px;line-height:1.4}
+#info[hidden]{display:none}
+#info b{font-size:18px}
+#info button{position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:none;color:inherit;font-size:24px;line-height:1;cursor:pointer}
+
+.leaflet-container .leaflet-control-attribution{font-size:13px;color:#14261e;background:#ffffffd9}
+.leaflet-control-attribution a{color:#0f5a3d}
+.leaflet-touch .leaflet-bar a,.leaflet-bar a{width:44px;height:44px;line-height:44px;color:#14261e}
+.leaflet-bar a.leaflet-disabled{color:#9aa}
+.tl{font:700 14px "National Park","Trebuchet MS",sans-serif;fill:#14261e;pointer-events:none}
+.halo{stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.rl{font:600 13px "National Park","Trebuchet MS",sans-serif;fill:#53605a;pointer-events:none}
+.pin{display:flex;align-items:center;gap:5px;white-space:nowrap;font:700 14px/1 "National Park","Trebuchet MS",sans-serif;color:#14261e;pointer-events:none}
+.pin svg{flex:none;width:22px;height:22px;filter:none}
+.pin span{text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,0 0 4px #fff}
+.pin.under{position:relative}.pin.under span{position:absolute;top:24px;left:11px;transform:translateX(-50%)}
+.far .pin.minor span{display:none}
+
+/* sections */
+.band{padding:clamp(40px,6vw,80px) max(5vw,20px)}
+.wrap{max-width:1180px;margin:auto}
+.two{display:grid;gap:32px}
+.loop{background:var(--sun);color:#231c00}
+.big{font-size:clamp(44px,6vw,72px);font-weight:800;line-height:1.05;margin:14px 0 20px}
+.cta{border:0;border-radius:4px;background:var(--pine);color:#fff;font-weight:600;min-height:48px;padding:0 20px;cursor:pointer}
+.cta:hover{background:var(--pine2)}
+.loop :focus-visible{outline-color:#123a2c}
+#loop-steps{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+#loop-steps li{display:flex;gap:16px;align-items:flex-start}
+#loop-steps .blaze{flex:none;height:44px;width:15px}
+.ways{display:grid;gap:28px;margin-top:28px}
+.ways p{margin:8px 0;color:var(--soft)}
+.ways a{display:inline-flex;align-items:center;min-height:44px}
+.note{margin-top:28px;padding-top:22px;border-top:1px solid var(--rule);max-width:68ch}
+.making{background:var(--pine);color:var(--on);--link:#a9e6c5}
+.making p{margin-top:16px;color:var(--on2)}
+.making h3{margin-top:28px}
+.checks{margin:10px 0 0;padding-left:20px;color:var(--on2)}
+.checks li{margin-top:6px}
+figure{margin:0}
+#road{display:block;width:100%;height:auto;border-radius:4px}
+figcaption{margin-top:10px;font-size:15px;color:var(--on2)}
+footer{padding:36px max(5vw,20px) 48px;font-size:15px;color:var(--soft)}
+footer p{max-width:85ch}
+footer p+p{margin-top:12px}
+
+@media(min-width:820px){
+  .hero{grid-template-columns:minmax(290px,370px) 1fr;height:calc(100vh - 52px);min-height:620px;max-height:1000px}
+  .hero{grid-template-rows:auto minmax(0,1fr)}
+  .intro{padding-bottom:0}
+  .list{overflow-y:auto;grid-area:2/1;order:0}
+  .mapwrap{height:auto;grid-area:1/2/3/3}
+  .two{grid-template-columns:1fr 1fr;gap:clamp(32px,5vw,72px);align-items:center}
+  .making .two{grid-template-columns:1.25fr 1fr}
+  .ways{grid-template-columns:repeat(3,1fr);gap:40px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
