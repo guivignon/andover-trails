@@ -21,13 +21,14 @@
     <a href="#map-section">Map</a>
     <a href="#areas">Areas</a>
     <a href="#how">How it's made</a>
+    <a href="notes.html" data-notes>My notes</a>
   </nav>
 </header>
 
 <main id="top">
-  <section class="hero" id="map-section">
+  <section class="hero home" id="map-section">
     <div class="panel intro">
-      <h1>Trails of Andover, Mass.</h1>
+      <h1>Trails of Andover, Massachusetts</h1>
       <p class="lede" id="totals">Pick a place on the map or in the list.</p>
       <p class="draft"><b>Draft maps.</b> Nobody has checked these lines on the ground yet. Don't rely on them to find your way, and follow the signs where they differ.</p>
     </div>
@@ -37,7 +38,10 @@
       </div>
       <ul id="trails"><li class="wait">Loading areas…</li></ul>
     </div>
-    <div class="mapwrap"><div id="map" role="region" aria-label="Map of trail areas in Andover"></div></div>
+    <div class="mapwrap"><div id="map" role="region" aria-label="Map of trail areas in Andover"></div>
+      <button id="locate" aria-pressed="false" aria-label="Show my location" title="Show my location" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke="currentColor" stroke-width="2"/></svg></button>
+      <div id="info" aria-live="polite" hidden></div>
+    </div>
   </section>
 
   <section class="band" id="how">
@@ -45,7 +49,7 @@
       <div>
         <h2>How the maps are made</h2>
         <p>The lines start from OpenStreetMap. They are compared with the state's trail data, the town's tax map, 2025 aerial photos, and a laser scan that shows the ground under the trees.</p>
-        <p>Where those disagree, the map has a numbered spot to check. Open an area and turn on “Spots to check” to see them.</p>
+        <p>Where those disagree, the map has a numbered spot to check. Tap one to say what you found there. Your answers wait in <a href="notes.html">My notes</a>.</p>
       </div>
       <div>
         <h3>What is left off</h3>
@@ -69,6 +73,7 @@
 </footer>
 
 <script src="vendor/leaflet.js"></script>
+<script src="common.js"></script>
 <script src="home.js"></script>
 </body>
 </html>

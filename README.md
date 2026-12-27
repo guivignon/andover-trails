@@ -4,16 +4,19 @@ Interactive draft maps of the trails in Andover, Massachusetts: a town map, plus
 
 `docs/` is the whole website: plain files, no build step. To try it, run `python3 -m http.server` inside `docs/` and open http://localhost:8000.
 
-- `index.html` and `home.js`: the town map and the list of areas, from `data/areas.json` and `data/overview.json`.
+- `index.html` and `home.js`: the greyscale town map and the list of areas, from `data/areas.json` and `data/town.json`.
 - `area.html?a=<area>` and `map.js`: one area, from `data/<area>/` and `img/<area>/`. The text, rules and links are in `data/<area>/about.json`.
 - `pole-hill.html`: Pole Hill, which also has a suggested loop.
+- `notes.html` and `notes.js`: notes made at the spots to check. They are kept in the reader's own browser (`localStorage`) and copied out as text.
+- `common.js`: notes, the location button and directions links, shared by all pages.
+- Directions come from the `directions` list in `data/<area>/about.json`: a name, and either "lat,lng" or an address.
 
 ## Update the trail lines after editing in QGIS
 
 1. Right-click "Trails (edit me)", then Export > Save Features As. Choose GeoJSON and EPSG:4326 (WGS 84).
 2. Run `python3 tools/update-trails.py path/to/export.geojson`, then commit and push.
 
-Set a trail's status to Closed, Not on website or Remove to hide it. Set it to Checked on foot to draw it as a solid line. The thin red lines on the town map come from `data/overview.json`, which this script does not change.
+Set a trail's status to Closed, Not on website or Remove to hide it. Set it to Checked on foot to draw it as a solid line. The town map is drawn from `data/town.json`, so rebuild it after trails or boundaries change: `python3 tools/build-town-map.py <folder>`. The script says which OpenStreetMap files it needs.
 
 ## Credits
 

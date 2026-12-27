@@ -20,13 +20,7 @@
   const OTHER = POLE_HILL ? 'Unnamed paths' : 'Unnamed trails', DOUBTFUL = 'Unconfirmed paths';
   const PALETTE = ['#8a5a34', '#8e3f97', '#0b7f8a', '#c2255c', '#2b7de0', '#5c7c0f', '#5f3dc4', '#b08900'];
 
-  const $ = id => document.getElementById(id);
-  const el = (tag, cls, text) => {
-    const e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
-    return e;
-  };
+  const { $, el, link, notes, locator, google, apple } = Trails;
   const slug = s => s.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-');
   const miles = m => (m / 1609.344).toFixed(2) + ' mi';
   const load = f => fetch('data/' + AREA + '/' + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); });
@@ -205,6 +199,7 @@
       for (const s of segments) for (const l of s.layers) l.setStyle({ opacity: !segs || segs.includes(s) ? 1 : 0.35 });
     }
     function card(title, text) {
+      closeSpot();
       const close = el('button', '', '×');
       close.setAttribute('aria-label', 'Clear selection');
       close.onclick = clear;
@@ -236,7 +231,7 @@
       show(name, [miles(g.length) + (POLE_HILL ? '' : ' on this map'), g.blaze ? g.blaze.toLowerCase() + ' blazes' : ''].filter(Boolean).join(', ') + '. ' + (g.note || ''), g.segs);
       remember(slug(name));
     }
-    map.on('click', () => !$('info').hidden && clear());
+    map.on('click', () => { closeSpot(); if (!$('info').hidden) clear(); });
 
     if (POLE_HILL) {
     const loop = segments.filter(s => LOOP.includes(s.id));
@@ -252,58 +247,88 @@
     }
 
     // Spots to check in person
-    const spotLayer = L.layerGroup();
+    const spotLayer = L.layerGroup(), checks = [];
     for (const f of spots.features) {
       const p = f.properties;
       if (f.geometry.type !== 'Point') {
         L.polyline(flip(f.geometry.coordinates), { pane: 'trail', renderer: draw.trail, color: '#6a1fb0', weight: 3, dashArray: '4 6', interactive: false }).addTo(spotLayer);
         continue;
       }
-      L.marker(flip([f.geometry.coordinates])[0], { title: p.title, alt: 'Spot ' + p.num, icon: L.divIcon({ className: '', html: el('div', 'spot', p.num), iconSize: [28, 28] }) })
-        .on('click', () => { highlight(null); press(null); card(p.num + '. ' + p.title, p.text); }).addTo(spotLayer);
+      const at = flip([f.geometry.coordinates])[0], id = notes.id(AREA, at), face = el('div', 'spot', p.num);
+      const s = { ...p, at, id, face };
+      s.marker = L.marker(at, { title: p.title, alt: 'Spot ' + p.num, icon: L.divIcon({ className: '', html: face, iconSize: [28, 28] }) })
+        .on('click', () => openSpot(s)).addTo(spotLayer);
+      checks.push(s);
+      mark(s);
     }
-    $('show-spots').onchange = e => e.target.checked ? spotLayer.addTo(map) : spotLayer.remove();
+    function mark(s) {
+      const done = s.id in notes.all();
+      s.face.classList.toggle('done', done);
+      s.face.textContent = done ? '✓' : s.num;
+    }
 
-    // Your position. Browsers only allow this on the site's own https address.
-    let watching = false, follow = false, me = null, ring = null;
-    const area = L.latLngBounds(base.bounds);
-    if (navigator.geolocation && isSecureContext && self === top) $('locate').hidden = false;
-    function stopLocating() {
-      map.stopLocate();
-      me?.remove(); ring?.remove();
-      me = ring = null;
-      watching = follow = false;
-      $('locate').setAttribute('aria-pressed', 'false');
+    // The menu for one spot. Everything is saved as soon as it is chosen or typed.
+    function openSpot(s) {
+      highlight(null);
+      press(null);
+      $('info').hidden = true;
+      for (const o of checks) o.face.classList.toggle('open', o === s);
+      const saved = notes.all()[s.id] || {}, form = $('sheet');
+      const close = el('button', 'x', '×'), menu = el('fieldset'), more = el('label', '', 'Anything to add?');
+      const comment = el('textarea'), status = el('span', 'soft'), drop = el('button', 'quiet', 'Delete note'), done = el('button', 'cta', 'Done');
+      for (const b of [close, drop, done]) b.type = 'button';
+      close.setAttribute('aria-label', 'Close');
+      status.setAttribute('role', 'status');
+      menu.append(el('legend', '', 'What did you find?'), ...choices(s.title).map((text, i) => {
+        const pick = el('label', 'pick'), radio = el('input');
+        radio.type = 'radio'; radio.name = 'choice'; radio.id = 'choice-' + i; radio.value = text;
+        radio.checked = saved.choice === text;
+        pick.append(radio, el('span', '', text));
+        return pick;
+      }));
+      comment.id = 'comment';
+      comment.rows = 2;
+      comment.value = saved.comment || '';
+      more.append(comment);
+      const row = el('div', 'acts');
+      row.append(status, drop, done);
+      form.replaceChildren(el('b', '', s.num + '. ' + s.title), el('p', '', s.text), menu, more, row, close);
+      const tell = () => { const has = s.id in notes.all(); drop.hidden = !has; status.textContent = has ? 'Saved in My notes' : ''; };
+      form.oninput = () => {
+        const choice = form.querySelector('[name=choice]:checked')?.value || '', text = comment.value;
+        const here = where.position() || notes.all()[s.id]?.here;
+        const ok = !choice && !text.trim() ? notes.remove(s.id)
+          : notes.save(s.id, { area: AREA, areaTitle: about.title, num: s.num, title: s.title, text: s.text, at: s.at, choice, comment: text, time: Date.now(), ...(here && { here }) });
+        mark(s);
+        tell();
+        if (!ok) status.textContent = 'Not saved. This browser is blocking storage, so write it down elsewhere.';
+      };
+      form.onsubmit = e => e.preventDefault();
+      drop.onclick = () => { notes.remove(s.id); openSpot(s); mark(s); };
+      close.onclick = done.onclick = closeSpot;
+      tell();
+      form.scrollTop = 0;
+      form.hidden = false;
+      remember('spot-' + s.num);
+      // Keep the spot in view beside or above the menu.
+      const m = $('map').getBoundingClientRect(), f = form.getBoundingClientRect();
+      if (f.width > m.width * 0.8) map.panInside(s.at, { paddingTopLeft: [100, 180], paddingBottomRight: [40, Math.min(m.height - 200, Math.max(0, m.bottom - f.top)) + 24] });
+      else map.panInside(s.at, { paddingTopLeft: [70, 80], paddingBottomRight: [f.width + 40, 60] });
     }
-    $('locate').onclick = () => {
-      if (watching && (follow || !me)) return stopLocating();
-      follow = true;
-      if (watching) return map.setView(me.getLatLng());
-      watching = true;
-      $('locate').setAttribute('aria-pressed', 'true');
-      map.locate({ watch: true, enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
-    };
-    map.on('dragstart', () => { follow = false; });
-    map.on('locationfound', e => {
-      if (!watching) return;
-      const first = !me;
-      if (first) {
-        ring = L.circle(e.latlng, { pane: 'glow', renderer: draw.glow, radius: e.accuracy, color: '#0a5cff', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(map);
-        me = L.marker(e.latlng, { interactive: false, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', html: el('div', 'me'), iconSize: [20, 20] }) }).addTo(map);
-      }
-      me.setLatLng(e.latlng);
-      ring.setLatLng(e.latlng).setRadius(e.accuracy);
-      if (area.contains(e.latlng)) {
-        if (first) map.setView(e.latlng, Math.max(map.getZoom(), 18));
-        else if (follow) map.panTo(e.latlng);
-      } else if (first) card('You are off this map', 'About ' + (e.latlng.distanceTo(area.getCenter()) / 1609.344).toFixed(1) + ' miles from the middle of it. Your dot will show when you get there.');
-    });
-    map.on('locationerror', e => {
-      if (e.code === 1) {
-        stopLocating();
-        card('Location is turned off', 'Allow location for this site in your browser or phone settings, then try again.');
-      } else if (!me) card('No position yet', 'Still looking. It can take a minute under trees.');
-    });
+    function closeSpot() {
+      if ($('sheet').hidden) return;
+      $('sheet').hidden = true;
+      for (const o of checks) o.face.classList.remove('open');
+      remember('map-section');
+    }
+    addEventListener('pageshow', () => checks.forEach(mark));
+    if ($('show-spots').checked) spotLayer.addTo(map);
+    $('show-spots').onchange = e => { if (e.target.checked) spotLayer.addTo(map); else { spotLayer.remove(); closeSpot(); } };
+
+    // Your position
+    const area = L.latLngBounds(base.bounds);
+    const where = locator(map, { button: $('locate'), inside: p => area.contains(p), say: card, zoom: 18, pane: 'glow',
+      away: p => 'About ' + (p.distanceTo(area.getCenter()) / 1609.344).toFixed(1) + ' miles from the middle of it. Your dot will show when you get there.' });
 
     // Trail list
     const other = groups.get(OTHER);
@@ -324,17 +349,54 @@
       return li;
     }));
 
-    const fromHash = () => { const g = rows.find(r => slug(r.name) === location.hash.slice(1)); if (g && g.name !== chosen) select(g.name); };
+    const fromHash = () => {
+      const spot = checks.find(s => 'spot-' + s.num === location.hash.slice(1));
+      if (spot) {
+        if ($('show-spots').checked === false) $('show-spots').click();
+        if ($('sheet').hidden || !spot.face.classList.contains('open')) { map.setView(spot.at, 18); openSpot(spot); $('map').scrollIntoView({ block: 'start' }); }
+        return;
+      }
+      const g = rows.find(r => slug(r.name) === location.hash.slice(1)); if (g && g.name !== chosen) select(g.name);
+    };
     addEventListener('hashchange', fromHash);
     fromHash();
     new ResizeObserver(() => map.invalidateSize()).observe($('map'));
   }
 
+  // Ways to put right each kind of doubt. "Something else" goes with the text box.
+  function choices(title) {
+    const side = title.match(/a little (\S+) of the line/);
+    const [, list] = [
+      [side, ['The line is right', 'Trail is to the ' + side?.[1], 'Trail is somewhere else', 'No trail here']],
+      [/Which line|follow the woods road/.test(title), ['The line is right', 'Trail is off to one side', 'No trail here']],
+      [/public way in/.test(title), ['Yes, with a sign', 'Yes, but no sign', 'No way in here']],
+      [/^Is there a/.test(title), ['Yes, a clear trail', 'Yes, but faint', 'No trail here', 'Private or closed']],
+      [/paths real/.test(title), ['All real trails', 'Some are real', 'None are real', 'Private or closed']],
+      [/cross the water/.test(title), ['Bridge', 'Boardwalk', 'Stepping stones', 'Wade across', 'Trail stops at the water', 'No trail here']],
+      [/path end/.test(title), ['Ends where the map shows', 'Ends sooner', 'Keeps going', 'Private or closed', 'No path here']],
+      [/rail line/.test(title), ['Crossing is open', 'Crossing is closed', 'No crossing here']],
+      [/closed|closure/.test(title), ['Saw closed signs', 'No closed signs']],
+      [/Claus Dengler/.test(title), ['Signs say Claus Dengler', 'Signs say Vale', 'Both names', 'No signs']],
+      [/connector/.test(title), ['The one on the map', 'The one to the north-west', 'Both', 'Neither']],
+      [/One path/.test(title), ['One path, as drawn', 'Two paths', 'No path here']],
+      [/way in from/.test(title), ['One path, as drawn', 'Two paths side by side', 'Somewhere else']],
+      [/meet the road/.test(title), ['Where the map shows', 'Somewhere else']],
+      [true, ['The map is right', 'The map is wrong']],
+    ].find(([test]) => test);
+    return [...list, "Couldn't tell", 'Something else'];
+  }
+
   // What the area is like, and what it is good for.
   const VERDICT = { yes: 'Good', ok: 'Fair', no: 'Not allowed', ask: 'Check first' };
   const verdict = (k, u) => k === 'bike' && u.ok === 'yes' ? 'Allowed' : VERDICT[u.ok];
-  function link(name, url) { const a = el('a', '', name); if (/^https:/.test(url)) a.href = url; return a; }
   function showAbout(a) {
+    const [first, ...rest] = a.directions, open = to => {
+      const p = el('p', 'maps');
+      p.append(link('Google Maps', google(to)), ' ', link('Apple Maps', apple(to)));
+      return p;
+    };
+    $('go').append(el('b', '', 'Directions'), el('span', '', first.name), open(first.to));
+    if ($('more-ways')) $('more-ways').append(...[first, ...rest].map(d => { const li = el('li', '', d.name); li.append(open(d.to)); return li; }));
     const uses = [['walk', 'Walking'], ['run', 'Running'], ['bike', 'Biking']];
     $('uses').replaceChildren(...uses.map(([k, label]) => {
       const u = el('span', 'use ' + a.uses[k].ok);

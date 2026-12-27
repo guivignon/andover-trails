@@ -1,62 +1,207 @@
 (async () => {
-  const $ = id => document.getElementById(id);
-  const el = (tag, cls, text) => {
-    const e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
-    return e;
-  };
+  const { $, el, notes, locator } = Trails;
   const load = f => fetch('data/' + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); });
   const page = a => a.id === 'pole-hill' ? 'pole-hill.html' : 'area.html?a=' + a.id;
   const BIKE = { yes: 'bikes allowed', no: 'no bikes', ask: 'bikes: check first' };
   const RUN = { yes: 'good running', ok: 'fair running' };
 
-  let areas, over;
+  let areas, town;
   try {
-    [areas, over] = await Promise.all(['areas.json', 'overview.json'].map(load));
+    [areas, town] = await Promise.all(['areas.json', 'town.json'].map(load));
   } catch (err) {
     console.error(err);
-    $('trails').replaceChildren(el('li', 'wait', 'The list could not load. Reload the page to try again.'));
+    $('trails').replaceChildren(el('li', 'wait', 'The map could not load. Reload the page to try again.'));
     return;
   }
   const total = Math.round(areas.reduce((s, a) => s + a.miles, 0));
-  $('totals').textContent = areas.length + ' places with about ' + total + ' miles of trail. Pick one on the map or in the list.';
+  $('totals').textContent = areas.length + ' places with about ' + total + ' miles of trail. Tap a green area’s name to open its map. Zoom in to see every name.';
 
-  const map = L.map('map', { zoomSnap: 0.25, zoomDelta: 0.5, minZoom: 11, maxZoom: 17, scrollWheelZoom: false, zoomControl: false });
+  // Unpack the drawing into web map units, where the whole world is 256 wide.
+  // The format is described in tools/build-town-map.py.
+  const [lng0, lat0] = town.origin;
+  const world = (lat, lng) => {
+    const s = Math.sin(lat * Math.PI / 180);
+    return [(lng + 180) / 360 * 256, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256];
+  };
+  function unpack(line) {
+    const pts = new Float64Array(line.length);
+    let x = 0, y = 0;
+    for (let i = 0; i < line.length; i += 2) {
+      x += line[i]; y += line[i + 1];
+      [pts[i], pts[i + 1]] = world(lat0 + y * town.unit, lng0 + x * town.unit);
+    }
+    return pts;
+  }
+  // A shape is one or more lines drawn together, with the box they fit in.
+  function shapeOf(lines) {
+    const parts = lines.map(unpack), box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const p of parts) for (let i = 0; i < p.length; i += 2) {
+      box[0] = Math.min(box[0], p[i]); box[1] = Math.min(box[1], p[i + 1]);
+      box[2] = Math.max(box[2], p[i]); box[3] = Math.max(box[3], p[i + 1]);
+    }
+    return { parts, box };
+  }
+  const single = list => list.map(l => shapeOf([l]));
+  const border = town.town.map(shapeOf), water = town.water.map(shapeOf);
+  const streams = single(town.streams), rail = single(town.rail), buildings = single(town.buildings);
+  const roads = Object.entries(town.roads).map(([kind, list]) => [kind, single(list)]);
+  const land = new Map(town.areas.map(a => [a.id, { ...a, land: a.land.map(shapeOf), trails: single(a.trails) }]));
+
+  function contains(shapes, latlng) {
+    const [x, y] = world(latlng.lat, latlng.lng);
+    return shapes.some(({ parts, box }) => {
+      if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) return false;
+      let inside = false;
+      for (const p of parts) for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+        if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) inside = !inside;
+      }
+      return inside;
+    });
+  }
+
+  // Road widths in pixels at zoom 12 to 18, close to OpenStreetMap's own map.
+  const WIDTH = {
+    service: [0, 0, 0.8, 2, 3.5, 6, 9], minor: [0.6, 1, 2.6, 4.5, 6, 11, 16], tertiary: [1.2, 2, 4, 7, 9, 14, 20],
+    secondary: [1.6, 2.6, 5, 8, 10, 16, 22], primary: [2, 3.2, 5.5, 8.5, 11, 17, 24], motorway: [2.6, 3.8, 6, 9, 12, 18, 26],
+  };
+  let shown = areas;
+
+  const Base = L.GridLayer.extend({
+    createTile(coords) {
+      const tile = document.createElement('canvas'), size = this.getTileSize(), z = coords.z;
+      const sharp = Math.min(3, (devicePixelRatio || 1) * 1.2); // tiles are stretched between whole zooms
+      // One pixel of overlap hides the seams between stretched tiles.
+      tile.width = (size.x + 1) * sharp;
+      tile.height = (size.y + 1) * sharp;
+      const c = tile.getContext('2d'), k = 2 ** z, x0 = coords.x * size.x, y0 = coords.y * size.y;
+      const pad = 16, view = [(x0 - pad) / k, (y0 - pad) / k, (x0 + size.x + pad) / k, (y0 + size.y + pad) / k];
+      c.scale(sharp, sharp);
+      c.lineJoin = c.lineCap = 'round';
+      const trace = (shapes, close) => {
+        c.beginPath();
+        for (const { parts, box } of shapes) {
+          if (box[0] > view[2] || box[1] > view[3] || box[2] < view[0] || box[3] < view[1]) continue;
+          for (const p of parts) {
+            c.moveTo(p[0] * k - x0, p[1] * k - y0);
+            for (let i = 2; i < p.length; i += 2) c.lineTo(p[i] * k - x0, p[i + 1] * k - y0);
+            if (close) c.closePath();
+          }
+        }
+      };
+      const fill = (shapes, color) => { trace(shapes, true); c.fillStyle = color; c.fill('evenodd'); };
+      const stroke = (shapes, color, width, dash = []) => { trace(shapes); c.strokeStyle = color; c.lineWidth = width; c.setLineDash(dash); c.stroke(); };
+
+      // Nothing is drawn outside Andover.
+      c.save();
+      trace(border, true);
+      c.clip('evenodd');
+      c.fillStyle = '#f2f2f2';
+      c.fillRect(0, 0, size.x + 1, size.y + 1);
+      for (const a of areas) fill(land.get(a.id).land, shown.includes(a) ? '#79c487' : '#d5ddd6');
+      stroke(streams, '#c2c2c2', z < 14 ? 0.7 : 1.5);
+      fill(water, '#c2c2c2');
+      if (z >= 13) {
+        fill(buildings, z < 14 ? '#d2d2d2' : '#cbcbcb');
+        if (z >= 15) { c.setLineDash([]); c.strokeStyle = '#aaa'; c.lineWidth = 0.7; c.stroke(); }
+      }
+      const at = kind => WIDTH[kind][Math.max(0, Math.min(6, z - 12))];
+      for (const [kind, list] of roads) if (at(kind)) stroke(list, kind === 'service' || kind === 'minor' ? '#b9b9b9' : '#8f8f8f', at(kind) + (z < 14 ? 0 : 1.6));
+      if (z >= 14) for (const [kind, list] of roads) if (at(kind)) stroke(list, kind === 'motorway' ? '#d9d9d9' : '#fff', at(kind));
+      stroke(rail, '#777', z < 14 ? 1.2 : 2.5);
+      if (z >= 14) stroke(rail, '#fff', 1.2, [7, 7]);
+      for (const a of areas) stroke(land.get(a.id).trails, shown.includes(a) ? '#17693a' : '#a9b5ab', z < 14 ? 1 : z < 16 ? 1.8 : 2.6);
+      c.restore();
+      return tile;
+    },
+  });
+
+  const map = L.map('map', { zoomSnap: 0.25, zoomDelta: 0.5, minZoom: 11, maxZoom: 18, scrollWheelZoom: false, zoomControl: false,
+    maxBounds: L.latLngBounds(town.bounds).pad(0.2) });
   L.control.zoom({ position: 'topleft' }).addTo(map);
   L.control.scale({ position: 'bottomleft' }).addTo(map);
   map.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, MassGIS');
   map.on('click dragstart', () => map.scrollWheelZoom.enable());
   $('map').addEventListener('mouseleave', () => map.scrollWheelZoom.disable());
-  const draw = (name, style) => L.geoJSON(over[name], { interactive: false, style }).addTo(map);
-  const town = draw('town', { color: '#1f6b43', weight: 2, fillColor: '#fff', fillOpacity: 1 });
-  draw('land', { stroke: false, fillColor: '#4d9a5f', fillOpacity: 0.28 });
-  draw('water', { color: '#4f9fc4', weight: 1, fillColor: '#a5d5ea', fillOpacity: 1 });
-  draw('roads', f => ({ color: f.properties.big ? '#a9a49a' : '#d3d0c8', weight: f.properties.big ? 3 : 1.5 }));
-  draw('trails', { color: '#b3261e', weight: 1.75 });
-  map.fitBounds(town.getBounds(), { padding: [6, 6] });
+  map.fitBounds(town.bounds, { padding: [4, 4] });
+  map.setMinZoom(map.getZoom() - 0.5);
+  const base = new Base({ updateWhenZooming: false, keepBuffer: 3 }).addTo(map);
+  const outline = line => {
+    const pts = [];
+    let x = 0, y = 0;
+    for (let i = 0; i < line.length; i += 2) {
+      x += line[i]; y += line[i + 1];
+      pts.push([lat0 + y * town.unit, lng0 + x * town.unit]);
+    }
+    return pts;
+  };
+  L.polygon(town.town.map(p => p.map(outline)), { fill: false, color: '#5a5a5a', weight: 1.75, interactive: false }).addTo(map);
 
-  const marks = new Map();
-  let use = 'all';
-  areas.forEach((a, i) => {
-    const icon = L.divIcon({ className: '', html: el('div', 'num', i + 1), iconSize: [30, 30] });
-    const m = L.marker(a.center, { icon, title: a.title, alt: (i + 1) + '. ' + a.title }).addTo(map);
-    m.on('click', () => { location.href = page(a); });
-    marks.set(a.id, m);
+  // The only names on the map: one on each green area. Where names would
+  // collide, the larger area keeps its name until the reader zooms in.
+  const labels = new Map();
+  for (const a of areas) {
+    const name = el('a', 'island', a.title);
+    name.href = page(a);
+    // Leaflet would otherwise treat a tap on the name as the start of a drag.
+    L.DomEvent.disableClickPropagation(name);
+    const spot = el('div');
+    spot.append(name);
+    L.marker(land.get(a.id).label, { keyboard: false, interactive: false, icon: L.divIcon({ className: 'islandmark', html: spot, iconSize: [0, 0] }) }).addTo(map);
+    labels.set(a.id, name);
+  }
+  const bySize = [...areas].sort((a, b) => land.get(b.id).size - land.get(a.id).size);
+  function placeLabels() {
+    const taken = [];
+    for (const a of bySize) {
+      const name = labels.get(a.id), p = map.latLngToLayerPoint(land.get(a.id).label);
+      const w = name.offsetWidth / 2 + 2, h = name.offsetHeight / 2 + 1;
+      const fits = shown.includes(a) && !taken.some(t => Math.abs(t.x - p.x) < t.w + w && Math.abs(t.y - p.y) < t.h + h);
+      name.classList.toggle('off', !fits);
+      if (fits) taken.push({ x: p.x, y: p.y, w, h });
+    }
+  }
+  map.on('zoomend resize', placeLabels);
+  placeLabels();
+  document.fonts?.ready.then(placeLabels);
+
+  // The green itself can be tapped too. If its name is hidden, show it first.
+  const areaAt = latlng => contains(border, latlng) && [...bySize].reverse().find(a => shown.includes(a) && contains(land.get(a.id).land, latlng));
+  map.on('click', e => {
+    const a = areaAt(e.latlng);
+    if (!a) return;
+    if (!labels.get(a.id).classList.contains('off')) { location.href = page(a); return; }
+    const name = el('a', 'poplink', a.title);
+    name.href = page(a);
+    L.popup({ closeButton: false }).setLatLng(e.latlng).setContent(name).openOn(map);
   });
+  map.on('mousemove', e => { $('map').style.cursor = areaAt(e.latlng) ? 'pointer' : ''; });
 
+  const say = (title, text) => {
+    const close = el('button', '', '×');
+    close.setAttribute('aria-label', 'Close message');
+    close.onclick = () => { $('info').hidden = true; };
+    $('info').replaceChildren(el('b', '', title), el('div', '', text), close);
+    $('info').hidden = false;
+  };
+  locator(map, { button: $('locate'), inside: p => contains(border, p), say, zoom: 15,
+    away: () => 'This map only covers Andover. Your dot will show when you are in town.' });
+
+  // List of areas
+  let use = 'all';
   function list() {
-    const shown = areas.filter(a => use === 'all' || a[use] === 'yes');
-    areas.forEach(a => shown.includes(a) ? marks.get(a.id).addTo(map) : marks.get(a.id).remove());
+    shown = areas.filter(a => use === 'all' || a[use] === 'yes');
+    placeLabels();
+    const done = Object.values(notes.all());
     $('trails').replaceChildren(...shown.map(a => {
-      const li = el('li'), link = el('a', 'arearow'), name = el('span', '', a.title);
-      link.href = page(a);
-      name.append(el('small', '', ['walking', RUN[a.run], BIKE[a.bike]].join(', ')));
-      link.append(el('i', 'num', areas.indexOf(a) + 1), name, el('span', 'len', a.miles.toFixed(1) + ' mi'));
-      const near = on => marks.get(a.id).getElement()?.firstChild.classList.toggle('on', on);
-      link.addEventListener('mouseenter', () => near(true));
-      link.addEventListener('mouseleave', () => near(false));
-      li.append(link);
+      const li = el('li'), row = el('a', 'arearow'), name = el('span', '', a.title), n = done.filter(d => d.area === a.id).length;
+      row.href = page(a);
+      name.append(el('small', '', ['walking', RUN[a.run], BIKE[a.bike]].filter(Boolean).join(', ')));
+      if (n) name.append(el('small', '', n + ' of ' + a.spots + ' spots noted'));
+      row.append(name, el('span', 'len', a.miles.toFixed(1) + ' mi'));
+      const lit = on => labels.get(a.id).classList.toggle('on', on);
+      row.addEventListener('mouseenter', () => lit(true));
+      row.addEventListener('mouseleave', () => lit(false));
+      li.append(row);
       return li;
     }));
   }
@@ -64,6 +209,8 @@
     use = b.dataset.use;
     for (const o of document.querySelectorAll('.filter button')) o.setAttribute('aria-pressed', o === b);
     list();
+    // Adding the layer again redraws it. Leaflet's redraw() would use tiles between whole zooms.
+    base.remove().addTo(map);
   };
   list();
   new ResizeObserver(() => map.invalidateSize()).observe($('map'));

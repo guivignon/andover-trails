@@ -20,6 +20,7 @@
     <a href="./">All areas</a>
     <a href="#map-section">Map</a>
     <a href="#about">About</a>
+    <a href="notes.html" data-notes>My notes</a>
   </nav>
 </header>
 
@@ -30,6 +31,7 @@
       <p class="lede" id="lede"></p>
       <div id="uses"></div>
       <ul id="alerts" hidden></ul>
+      <div id="go"></div>
       <p class="draft"><b>Draft map.</b> These trail lines have not been checked on the ground yet. Don't rely on them to find your way.</p>
       <p id="offline" role="status" hidden></p>
     </div>
@@ -46,9 +48,10 @@
           <button id="bg-aerial" aria-pressed="false">Aerial photo</button>
         </div>
         <label class="chk"><input type="checkbox" id="show-unconfirmed" checked> Unconfirmed paths</label>
-        <label class="chk"><input type="checkbox" id="show-spots"> Spots to check</label>
+        <label class="chk"><input type="checkbox" id="show-spots" checked> Spots to check</label>
       </div>
       <div id="info" aria-live="polite" hidden></div>
+      <form id="sheet" aria-label="What did you find here?" hidden></form>
     </div>
   </section>
 
@@ -65,6 +68,7 @@
         <p class="soft">Bike rules come from the source named. The running advice is only a guess from how steep and rough the ground looks in the maps.</p>
         <h3>Parking</h3>
         <p id="parking"></p>
+        <ul id="more-ways"></ul>
         <p class="soft" id="manager"></p>
       </div>
     </div>
@@ -79,6 +83,7 @@
 </footer>
 
 <script src="vendor/leaflet.js"></script>
+<script src="common.js"></script>
 <script src="map.js"></script>
 </body>
 </html>

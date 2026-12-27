@@ -2,8 +2,8 @@
 // when its page is opened. Fresh files are used when the network
 // answers within three seconds, and the saved copy otherwise.
 const CACHE = 'andover-trails';
-const FILES = ['./', 'pole-hill.html', 'area.html', 'style.css', 'map.js', 'home.js', 'manifest.webmanifest',
-  'data/areas.json', 'data/overview.json',
+const FILES = ['./', 'pole-hill.html', 'area.html', 'style.css', 'common.js', 'map.js', 'home.js', 'notes.html', 'notes.js', 'manifest.webmanifest',
+  'data/areas.json', 'data/town.json',
   ...['basemap', 'trails', 'places', 'check-spots', 'about'].map(f => 'data/pole-hill/' + f + '.json'),
   ...['relief', 'aerial', 'roadbed'].map(f => 'img/pole-hill/' + f + '.jpg'), 'img/icon-180.png',
   'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/national-park.woff2'];

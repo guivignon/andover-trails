@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My notes | Andover trails</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23123a2c'/%3E%3Crect x='6' y='2.5' width='4' height='11' fill='%23ffd21f'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<meta name="theme-color" content="#123a2c">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <a class="brand" href="./">Andover trails</a>
+  <nav aria-label="Sections">
+    <a href="./">Town map</a>
+    <a href="notes.html" data-notes>My notes</a>
+  </nav>
+</header>
+
+<main class="notes">
+  <h1>My notes</h1>
+  <p class="lede">What you found at the spots to check. Notes stay in this browser on this device, and nobody else can see them.</p>
+
+  <p id="empty" class="lede" hidden>No notes yet. Open an area from the <a href="./">town map</a>, tap a numbered spot and say what you found.</p>
+
+  <div id="have" hidden>
+    <div class="sendbar">
+      <b id="count"></b>
+      <button class="cta" id="copy">Copy all for Claude</button>
+      <span id="status" role="status"></span>
+    </div>
+    <div id="list"></div>
+    <details id="raw">
+      <summary>See the text that gets copied</summary>
+      <textarea id="text" readonly aria-label="Text of all notes"></textarea>
+    </details>
+    <button class="quiet" id="delete">Delete all notes</button>
+  </div>
+</main>
+
+<script src="common.js"></script>
+<script src="notes.js"></script>
+</body>
+</html>
