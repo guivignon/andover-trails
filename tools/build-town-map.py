@@ -110,12 +110,14 @@ def main(folder):
     for name, g in land.items():
         own = g.difference(unary_union([o for n, o in land.items() if n != name]))
         trails = [shape(f["geometry"]) for f in features(DATA / name / "trails.json")]
-        dotted = {"closed": [], "maybe": []}
+        dotted = {"closed": [], "maybe": [], "avoid": []}
         for f in features(DATA / name / "closed.json"):
-            dotted[f["properties"]["state"]] += [pack(x.coords) for x in lines(shape(f["geometry"]).simplify(1 * METER))]
+            dotted[{"private": "avoid", "rail": "avoid"}.get(f["properties"]["state"], f["properties"]["state"])] += [pack(x.coords) for x in lines(shape(f["geometry"]).simplify(1 * METER).intersection(near))]
         areas.append({"id": name, "label": label_point(own, town), "size": round(g.area * SQUEEZE / METER**2 / 4047),
-                      "land": rings(make_valid(g.simplify(1.5 * METER))),
-                      "trails": [pack(x.coords) for t in trails for x in lines(t.simplify(1 * METER))], **dotted})
+                      "land": rings(make_valid(make_valid(g.intersection(town)).simplify(1.5 * METER))),
+                      # Not drawn. It tells the visit log about land past the town line.
+                      "beyond": rings(make_valid(make_valid(g.difference(near)).simplify(5 * METER))),
+                      "trails": [pack(x.coords) for t in trails for x in lines(t.simplify(1 * METER).intersection(near))], **dotted})
 
     west, south, east, north = town.bounds
     out = {"origin": ORIGIN, "unit": UNIT, "bounds": [[south, west], [north, east]], "town": rings(town),

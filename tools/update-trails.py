@@ -13,9 +13,13 @@ with only what the public pages need. Working notes and parcel measurements stay
 out of the website, and so do trails with the status Not on website or Remove.
 
 Trails that are closed, or may be closed or abandoned, go to
-docs/data/<area>/closed.json and are drawn as dotted lines. That file also holds
-trails found only in the state's data ("source": "state"), which are not in the
-QGIS project. This script keeps those as they are.
+docs/data/<area>/closed.json and are drawn as dotted lines. Paths left off for
+being on private land or crossing the tracks go there too, and are drawn in
+yellow and black dashes. Set one to Remove to hide it.
+
+Trails that are not in the QGIS project are kept as they are: those found only in
+the state's data ("source": "state"), and those past the Andover town line
+("beyond": true in trails.json, "source": "beyond" in closed.json).
 """
 import json
 import math
@@ -27,6 +31,11 @@ HIDE = {"Closed", "Not on website", "Remove"}
 # Drawn as "may be closed or abandoned": this reason in left_off, or these ids.
 MAYBE_REASON = "May be one of the closed inside trails"
 MAYBE = {"HP-77"}  # OpenStreetMap marks it as abandoned
+# Drawn as "stay off": (state, why) for these reasons in left_off.
+AVOID = {"Marked private on OpenStreetMap": ("private", "osm"), "Mostly on private land": ("private", "land"),
+         "Crosses rail tracks on foot": ("rail", "rail")}
+# Marked as private in the QGIS project, but on public land past the town line.
+PUBLIC = {"HK-357", "HP-03", "MR-34", "WR-22", "WR-23", "WR-25", "WR-29", "WR-30", "WR-32", "WR-33"}
 # Also left off the website. Add a trail_id such as "PH-02" to hide it.
 LEAVE_OUT = set()
 DATA = pathlib.Path(__file__).resolve().parent.parent / "docs" / "data"
@@ -49,6 +58,8 @@ def dotted(p):
         return None
     if p.get("trail_id") in MAYBE or p.get("left_off") == MAYBE_REASON:
         return "maybe"
+    if p.get("left_off") in AVOID:
+        return AVOID[p["left_off"]][0]
     return None
 
 
@@ -71,6 +82,8 @@ def main(path):
     out, length, shut, unknown = {}, {}, {}, set()
     for f in source["features"]:
         p = f["properties"]
+        if p.get("trail_id") in PUBLIC and p.get("status") == "Not on website":
+            p = {**p, "status": "Draft", "left_off": None}
         if "area" in p:
             area = by_title.get(p["area"])
             if area is None:
@@ -90,6 +103,8 @@ def main(path):
             raise SystemExit("These coordinates are not in Andover. Export again with CRS EPSG:4326.")
         if dotted(p):
             props = {"state": dotted(p), "source": "project", "trail_id": p.get("trail_id"), "name": p.get("name")}
+            if p.get("left_off") in AVOID:
+                props["why"] = AVOID[p["left_off"]][1]
             shut[key].append({"type": "Feature", "properties": props,
                               "geometry": {"type": "MultiLineString", "coordinates": parts}})
             continue
@@ -103,12 +118,16 @@ def main(path):
     for key, features in shut.items():
         file = DATA / key / "closed.json"
         old = json.loads(file.read_text(encoding="utf-8"))["features"] if file.exists() else []
-        features = [f for f in old if f["properties"].get("source") == "state"] + features
+        features = [f for f in old if f["properties"].get("source") in ("state", "beyond")] + features
         write(file, features)
     for key, features in out.items():
         if not features:
             print(f"Skipped {key}: every trail in the export is hidden, so the website copy was left alone.")
             continue
+        old = json.loads((DATA / key / "trails.json").read_text(encoding="utf-8"))["features"]
+        beyond = [f for f in old if f["properties"].get("beyond")]
+        length[key] += sum(meters(a, b) for f in beyond for part in lines(f["geometry"]) for a, b in zip(part, part[1:]))
+        features = features + beyond
         write(DATA / key / "trails.json", features)
         for a in index:
             if a["id"] == key:

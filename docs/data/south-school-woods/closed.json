@@ -1,3 +1,3 @@
 {"type":"FeatureCollection","features":[
-
+{"type":"Feature","properties":{"state":"private","source":"project","trail_id":"SS-44","name":null,"why":"land"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.154491,42.622162],[-71.154471,42.622248],[-71.154402,42.622534]]]}}
 ]}

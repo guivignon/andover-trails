@@ -20,6 +20,7 @@
   <nav aria-label="Sections">
     <a href="#map-section">Map</a>
     <a href="#areas">Areas</a>
+    <a href="#visits">Visits</a>
     <a href="#how">How it's made</a>
     <a href="notes.html" data-notes>My notes</a>
   </nav>
@@ -41,7 +42,19 @@
     </div>
     <div class="mapwrap"><div id="map" role="region" aria-label="Map of trail areas in Andover"></div>
       <button id="locate" aria-pressed="false" aria-label="Show my location" title="Show my location" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke="currentColor" stroke-width="2"/></svg><span>My location</span></button>
-      <div id="info" aria-live="polite" hidden></div>
+      <div class="cards">
+        <div id="info" aria-live="polite" hidden></div>
+        <div id="visit" role="status" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="visits">
+    <div class="wrap">
+      <h2>Places you've been</h2>
+      <p class="soft" id="visit-count"></p>
+      <ul id="visit-list"></ul>
+      <p class="soft">To log a visit, open this site while you're at a reservation and allow location. A "Log this visit" button appears on the map. Visits stay in this browser on this device, and nobody else can see them.</p>
     </div>
   </section>
 
@@ -57,11 +70,8 @@
         <p>Red dots mark trails the town has closed. Please stay off them. Purple dots mark trails that may be closed or abandoned, such as those only the state's older data shows.</p>
         <h3>By a pond or river</h3>
         <p>In these places, at least 4 of every 10 miles of trail are within about 330 ft of a river or a pond of 2 acres or more.</p>
-        <h3>What is left off</h3>
-        <ul class="plain">
-          <li>Paths that are mostly on private land, or marked private.</li>
-          <li>A path that crosses live rail tracks with no crossing on record.</li>
-        </ul>
+        <h3>Paths to stay off</h3>
+        <p>Yellow and black dashes mark paths that are mostly on private land or marked private, and one that crosses live train tracks with no legal crossing on record. They are shown so the map is complete, not as routes. Tap one to see why it is dashed. They don't count toward the mileages.</p>
         <h3>Whose work this uses</h3>
         <p>Area descriptions are short summaries of pages by <a href="https://www.andovertrails.org/our-trails.html">Andover Trails</a> and <a href="https://avisandover.org/reservations.html">AVIS</a>. Each area links to the full version.</p>
       </div>

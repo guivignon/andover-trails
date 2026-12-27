@@ -1,3 +1,4 @@
 {"type":"FeatureCollection","features":[
-
+{"type":"Feature","properties":{"state":"private","source":"project","trail_id":"CO-23","name":null,"why":"osm"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.121974,42.655144],[-71.12207,42.655194],[-71.12214,42.655242],[-71.122183,42.655295],[-71.122202,42.65535],[-71.122191,42.655414],[-71.122186,42.655469],[-71.122188,42.655546],[-71.122218,42.655617],[-71.122285,42.655707],[-71.122285,42.655707]]]}},
+{"type":"Feature","properties":{"state":"private","source":"project","trail_id":"CO-24","name":null,"why":"osm"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.122285,42.655707],[-71.122328,42.655767],[-71.122371,42.655814],[-71.1224,42.655859],[-71.122443,42.655922],[-71.122486,42.65597]]]}}
 ]}

@@ -42,8 +42,8 @@ const Trails = (() => {
   // dot appears without moving the map. The button then centers on it.
   // inside(latlng, meters) says whether the dot belongs on this map;
   // say(title, text) shows a message. With quiet, trouble is only reported
-  // once the reader presses the button.
-  function locator(map, { button, inside, say, away, zoom, pane, quiet }) {
+  // once the reader presses the button. found(latlng, meters) hears every position.
+  function locator(map, { button, inside, say, away, zoom, pane, quiet, found }) {
     let watching = false, follow = false, silent = quiet, me = null, ring = null, last = null;
     button.hidden = false;
     function hide() {
@@ -81,6 +81,7 @@ const Trails = (() => {
       if (!watching) return;
       const first = !last;
       last = e;
+      found?.(e.latlng, e.accuracy);
       if (!inside(e.latlng, e.accuracy)) {
         if (first && !silent) say('You are off this map', away(e.latlng, e.accuracy));
         hide();
@@ -118,5 +119,61 @@ const Trails = (() => {
   const google = to => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(to);
   const apple = to => 'https://maps.apple.com/?daddr=' + encodeURIComponent(to);
 
-  return { $, el, link, notes, locator, google, apple };
+  // The same spot as a pin, not a route.
+  const googlePin = at => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(at.join(','));
+  const applePin = (at, name) => 'https://maps.apple.com/?ll=' + at.join(',') + '&q=' + encodeURIComponent(name);
+
+  // Places the reader has been. Like notes, these stay in this browser.
+  // A visit is { id, title, time }, one for each place and day.
+  const LOG = 'andover-trails-visits';
+  const day = t => new Date(t).toDateString();
+  const visits = {
+    all() { try { return JSON.parse(localStorage.getItem(LOG)) || []; } catch { return []; } },
+    today: id => visits.all().some(v => v.id === id && day(v.time) === day(Date.now())),
+    add(place) { return visits.today(place.id) || keep([...visits.all(), { id: place.id, title: place.title, time: Date.now() }]); },
+    remove(time) { return keep(visits.all().filter(v => v.time !== time)); },
+    // For locator's found: shows "You are at ..." with a button in bar.
+    // where(latlng) gives the place at a position, or null.
+    offer(bar, where, changed = () => {}) {
+      let now = null;
+      const show = (place, text) => {
+        const button = el('button', 'cta', 'Log this visit'), done = visits.today(place.id);
+        button.type = 'button';
+        button.onclick = () => {
+          const ok = visits.add(place);
+          show(place, ok ? '' : 'Not saved. This browser is blocking storage.');
+          if (ok) changed();
+        };
+        bar.replaceChildren(el('span', '', text || (done ? 'Visit logged today: ' : 'You are at ') + place.title), ...(done ? [] : [button]));
+        bar.hidden = false;
+      };
+      return (latlng, meters) => {
+        // A very rough position can't tell one place from the next.
+        const place = meters > 250 ? null : near(latlng, Math.min(meters, 40)).map(where).find(Boolean) || null;
+        if (place?.id === now) return;
+        now = place?.id;
+        if (place) show(place); else bar.hidden = true;
+      };
+    },
+  };
+  function keep(list) {
+    try { localStorage.setItem(LOG, JSON.stringify(list)); return true; } catch { return false; }
+  }
+  // The position itself, then eight points around it.
+  const near = (p, meters) => [p, ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => {
+    const up = meters / 111320, a = i * Math.PI / 4;
+    return { lat: p.lat + up * Math.sin(a), lng: p.lng + up * Math.cos(a) / Math.cos(p.lat * Math.PI / 180) };
+  })];
+  // Whether a position is inside any of these polygons, given as rings of [lng, lat].
+  function within(polygons, p) {
+    return polygons.some(rings => {
+      let inside = false;
+      for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        if ((r[i][1] > p.lat) !== (r[j][1] > p.lat) && p.lng < (r[j][0] - r[i][0]) * (p.lat - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) inside = !inside;
+      }
+      return inside;
+    });
+  }
+
+  return { $, el, link, notes, locator, google, apple, googlePin, applePin, visits, within };
 })();

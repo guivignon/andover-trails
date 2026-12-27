@@ -9,6 +9,9 @@ Interactive draft maps of the trails in Andover, Massachusetts: a town map, plus
 - `pole-hill.html`: Pole Hill, which also has a suggested loop.
 - `notes.html` and `notes.js`: notes made at the spots to check. They are kept in the reader's own browser (`localStorage`) and copied out as text.
 - `common.js`: notes, the location button and directions links, shared by all pages.
+- `closed.json` holds paths to stay off: closed, maybe abandoned, on private land, or across the tracks.
+- Visits to places are kept in the reader's own browser (`localStorage`), like notes.
+- Parking signs come from the `parking_spots` list in `data/<area>/about.json`.
 - Directions come from the `directions` list in `data/<area>/about.json`: a name, and either "lat,lng" or an address.
 
 ## Update the trail lines after editing in QGIS

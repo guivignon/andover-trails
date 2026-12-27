@@ -1,5 +1,5 @@
 (async () => {
-  const { $, el, notes, locator } = Trails;
+  const { $, el, notes, locator, visits } = Trails;
   const load = f => fetch('data/' + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); });
   const page = a => a.id === 'pole-hill' ? 'pole-hill.html' : 'area.html?a=' + a.id;
   const BIKE = { yes: 'bikes allowed', no: 'no bikes', ask: 'bikes: check first' };
@@ -14,7 +14,7 @@
     return;
   }
   const total = Math.round(areas.reduce((s, a) => s + a.miles, 0));
-  $('totals').textContent = areas.length + ' places with about ' + total + ' miles of trail. Tap a green area’s name to open its map. Zoom in to see every name.';
+  $('totals').textContent = areas.length + ' places with about ' + total + ' miles of trail, counting the parts past the town line. Tap a green area’s name to open its map. Zoom in to see every name.';
 
   // Unpack the drawing into web map units, where the whole world is 256 wide.
   // The format is described in tools/build-town-map.py.
@@ -45,7 +45,7 @@
   const border = town.town.map(shapeOf), water = town.water.map(shapeOf);
   const streams = single(town.streams), rail = single(town.rail), buildings = single(town.buildings);
   const roads = Object.entries(town.roads).map(([kind, list]) => [kind, single(list)]);
-  const land = new Map(town.areas.map(a => [a.id, { ...a, land: a.land.map(shapeOf), trails: single(a.trails), closed: single(a.closed), maybe: single(a.maybe) }]));
+  const land = new Map(town.areas.map(a => [a.id, { ...a, land: a.land.map(shapeOf), beyond: a.beyond.map(shapeOf), trails: single(a.trails), closed: single(a.closed), maybe: single(a.maybe), avoid: single(a.avoid) }]));
 
   function contains(shapes, latlng) {
     const [x, y] = world(latlng.lat, latlng.lng);
@@ -110,10 +110,12 @@
       stroke(rail, '#777', z < 14 ? 1.2 : 2.5);
       if (z >= 14) stroke(rail, '#fff', 1.2, [7, 7]);
       for (const a of areas) stroke(land.get(a.id).trails, shown.includes(a) ? '#17693a' : '#a9b5ab', z < 14 ? 1 : z < 16 ? 1.8 : 2.6);
-      // Dotted: closed, and maybe closed or abandoned
+      // Dotted: closed, and maybe closed or abandoned. Yellow and black: stay off.
       if (z >= 14) for (const a of areas) if (shown.includes(a)) {
         stroke(land.get(a.id).closed, '#d0021b', z < 16 ? 2.5 : 4, [0.1, z < 16 ? 5 : 8]);
         stroke(land.get(a.id).maybe, '#5b3fb5', z < 16 ? 2.5 : 4, [0.1, z < 16 ? 5 : 8]);
+        stroke(land.get(a.id).avoid, '#ffd21f', z < 16 ? 3 : 5);
+        stroke(land.get(a.id).avoid, '#231c00', z < 16 ? 1.5 : 2.5, [6, 6]);
       }
       c.restore();
       return tile;
@@ -242,8 +244,28 @@
     $('info').replaceChildren(el('b', '', title), text.nodeType ? text : el('div', '', text), close);
     $('info').hidden = false;
   }
-  locator(map, { button: $('locate'), inside: nearTown, say, zoom: 15,
-    away: p => 'Your device puts you about ' + (p.distanceTo(L.latLngBounds(town.bounds).getCenter()) / 1609.344).toFixed(1) + ' miles from the middle of Andover. Your dot will show when you are in town.' });
+  const placeAt = p => {
+    const at = L.latLng(p.lat, p.lng), a = [...bySize].reverse().find(a => contains(land.get(a.id).land, at) || contains(land.get(a.id).beyond, at));
+    return a ? { id: a.id, title: a.title } : null;
+  };
+  locator(map, { button: $('locate'), found: visits.offer($('visit'), placeAt, () => { showVisits(); list(); }), inside: nearTown, say, zoom: 15,
+    away: p => placeAt(p) ? 'You are past the Andover town line. Open the ' + placeAt(p).title + ' map to see your dot.' : 'Your device puts you about ' + (p.distanceTo(L.latLngBounds(town.bounds).getCenter()) / 1609.344).toFixed(1) + ' miles from the middle of Andover. Your dot will show when you are in town.' });
+
+  // Visit log
+  function showVisits() {
+    const all = visits.all().sort((a, b) => b.time - a.time), places = new Set(all.map(v => v.id)).size;
+    $('visit-count').textContent = all.length ? places + ' of ' + areas.length + ' places so far.' : 'No visits yet.';
+    $('visit-list').replaceChildren(...all.map(v => {
+      const li = el('li'), a = areas.find(a => a.id === v.id), name = el(a ? 'a' : 'span', '', v.title), drop = el('button', 'quiet', 'Remove');
+      if (a) name.href = page(a);
+      drop.setAttribute('aria-label', 'Remove visit to ' + v.title);
+      drop.onclick = () => { visits.remove(v.time); showVisits(); list(); };
+      li.append(name, el('span', 'soft', new Date(v.time).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })), drop);
+      return li;
+    }));
+  }
+  showVisits();
+  addEventListener('pageshow', showVisits);
 
   // List of areas
   const use = new Set(); // what the reader asked for; an area has to match all of it
@@ -252,11 +274,12 @@
     $('matches').textContent = !use.size ? 'Pick more than one to narrow the list.'
       : !shown.length ? 'No place matches all of these.' : shown.length === 1 ? '1 place matches.' : shown.length + ' places match.';
     placeLabels();
-    const done = Object.values(notes.all());
+    const done = Object.values(notes.all()), been = new Set(visits.all().map(v => v.id));
     $('trails').replaceChildren(...shown.map(a => {
       const li = el('li'), row = el('a', 'arearow'), name = el('span', '', a.title), n = done.filter(d => d.area === a.id).length;
       row.href = page(a);
       name.append(el('small', '', ['walking', RUN[a.run], BIKE[a.bike], a.water === 'yes' && 'by the water'].filter(Boolean).join(', ')));
+      if (been.has(a.id)) name.append(el('small', '', '✓ visited'));
       if (n) name.append(el('small', '', n + ' of ' + a.spots + ' spots noted'));
       row.append(name, el('span', 'len', a.miles.toFixed(1) + ' mi'));
       row.addEventListener('mouseenter', () => light(a));
