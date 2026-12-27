@@ -176,6 +176,12 @@
   });
   map.on('mousemove', e => { $('map').style.cursor = areaAt(e.latlng) ? 'pointer' : ''; });
 
+  // In town, or close enough that the true position could be.
+  function nearTown(p, meters) {
+    if (contains(border, p)) return true;
+    const up = Math.min(meters, 8000) / 111320, across = up / Math.cos(p.lat * Math.PI / 180);
+    return [0, 1, 2, 3, 4, 5, 6, 7].some(i => contains(border, L.latLng(p.lat + up * Math.sin(i * Math.PI / 4), p.lng + across * Math.cos(i * Math.PI / 4))));
+  }
   const say = (title, text) => {
     const close = el('button', '', '×');
     close.setAttribute('aria-label', 'Close message');
@@ -183,8 +189,8 @@
     $('info').replaceChildren(el('b', '', title), el('div', '', text), close);
     $('info').hidden = false;
   };
-  locator(map, { button: $('locate'), inside: p => contains(border, p), say, zoom: 15,
-    away: () => 'This map only covers Andover. Your dot will show when you are in town.' });
+  locator(map, { button: $('locate'), inside: nearTown, say, zoom: 15,
+    away: p => 'Your device puts you about ' + (p.distanceTo(L.latLngBounds(town.bounds).getCenter()) / 1609.344).toFixed(1) + ' miles from the middle of Andover. Your dot will show when you are in town.' });
 
   // List of areas
   let use = 'all';

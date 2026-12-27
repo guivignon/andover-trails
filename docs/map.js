@@ -327,7 +327,7 @@
 
     // Your position
     const area = L.latLngBounds(base.bounds);
-    const where = locator(map, { button: $('locate'), inside: p => area.contains(p), say: card, zoom: 18, pane: 'glow',
+    const where = locator(map, { button: $('locate'), inside: p => area.contains(p), say: card, zoom: 18, pane: 'glow', quiet: true,
       away: p => 'About ' + (p.distanceTo(area.getCenter()) / 1609.344).toFixed(1) + ' miles from the middle of it. Your dot will show when you get there.' });
 
     // Trail list

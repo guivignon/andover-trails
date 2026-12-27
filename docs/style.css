@@ -51,7 +51,12 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 #locate[hidden]{display:none}
 #locate[aria-pressed=true]{background:#0a5cff;color:#fff}
 #locate svg{display:block}
+.home #locate{display:flex;align-items:center;gap:8px;width:auto;padding-right:14px;font-size:15px}
+.home #locate[hidden]{display:none}
+.home #locate svg{width:26px}
 #offline{margin-top:10px;font-size:15px;color:var(--on2)}
+.home .leaflet-marker-pane .me{animation:ping 2s ease-out 3}
+@keyframes ping{from{box-shadow:0 0 0 0 #0a5cffaa}to{box-shadow:0 0 0 26px #0a5cff00}}
 .me{width:20px;height:20px;border-radius:50%;background:#0a5cff;border:3px solid #fff;box-shadow:0 0 5px #000a}
 .spot{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#6a1fb0;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px #0008;font:700 14px/1 "National Park",sans-serif}
 .seg{display:flex;background:#fff;border-radius:4px;overflow:hidden;box-shadow:0 1px 4px #0005}
@@ -209,4 +214,4 @@ footer p+p{margin-top:12px}
   .making .two{grid-template-columns:1.25fr 1fr}
   .ways{grid-template-columns:repeat(3,1fr);gap:40px}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(prefers-reduced-motion:reduce){.home .leaflet-marker-pane .me{animation:none}html{scroll-behavior:auto}}
