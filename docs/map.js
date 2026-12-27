@@ -82,14 +82,20 @@
       aerial: L.imageOverlay('img/' + AREA + '/aerial.jpg', base.bounds, { pane: 'bg' }),
     };
     const ctx = (name, style) => L.geoJSON(base[name], { pane: 'ctx', renderer: draw.ctx, interactive: false, style });
-    const roadLayers = [['#8b948f', 5, 9], ['#fff', 3.5, 7]].map(([color, minor, main]) =>
-      Object.assign(ctx('roads', { color }), { size: f => f.properties.minor ? minor : main }));
+    // Leaflet stacks these in the order they are made, so each is made in its place.
+    // The two rivers are mostly recorded as a line, drawn about as wide as the water.
+    const course = color => L.geoJSON(base.water, { pane: 'ctx', renderer: draw.ctx, interactive: false, style: { color, lineCap: 'round' },
+      filter: f => /^(Shawsheen|Merrimack) River$/.test(f.properties.name) && f.geometry.type.endsWith('LineString') });
+    const road = (color, minor, main) => Object.assign(ctx('roads', { color }), { size: f => f.properties.minor ? minor : main });
+    let river, riverEdge, roadLayers;
     const drawn = L.layerGroup([
       ctx('open_space', { stroke: false, fillColor: '#4d9a5f', fillOpacity: 0.22 }),
       ctx('contours_10ft', f => ({ color: '#7d5b3d', weight: f.properties.elev_ft % 50 ? 0.7 : 1.5, opacity: 0.5 })),
+      riverEdge = course('#4f9fc4'),
       ctx('water', { color: '#4f9fc4', weight: 1, fillColor: '#a5d5ea', fillOpacity: 1 }),
+      river = course('#a5d5ea'),
       ctx('buildings', { stroke: false, fillColor: '#a39a90', fillOpacity: 0.65 }),
-      ...roadLayers,
+      ...(roadLayers = [road('#8b948f', 5, 9), road('#fff', 3.5, 7)]),
       ctx('railway', { color: '#3a3f3c', weight: 3, dashArray: '10 5' }),
     ]);
     const edge = ctx('reservation_boundary', { color: '#1f6b43', weight: 2.5, fill: false });
@@ -133,6 +139,9 @@
     function fitLines() {
       const z = map.getZoom(), k = z >= 16 ? 1 : z >= 15 ? 0.7 : z >= 14 ? 0.4 : 0.22, t = z >= 15 ? 1 : z >= 14 ? 0.75 : 0.55;
       for (const l of roadLayers) l.setStyle(f => ({ weight: Math.max(0.6, l.size(f) * k) }));
+      const wide = Math.max(2.5, 14 / (156543 * Math.cos(42.65 * Math.PI / 180) / 2 ** z));
+      river.setStyle({ weight: wide });
+      riverEdge.setStyle({ weight: wide + 2 });
       for (const s of segments) s.layers.forEach((l, i) => l.setStyle({ weight: s.weights[i] * t }));
       $('map').classList.toggle('wide', z < 15);
     }

@@ -65,6 +65,7 @@
     secondary: [1.6, 2.6, 5, 8, 10, 16, 22], primary: [2, 3.2, 5.5, 8.5, 11, 17, 24], motorway: [2.6, 3.8, 6, 9, 12, 18, 26],
   };
   let shown = areas;
+  const use = new Set(); // what the reader asked for; an area has to match all of it
 
   const Base = L.GridLayer.extend({
     createTile(coords) {
@@ -100,6 +101,14 @@
       for (const a of areas) fill(land.get(a.id).land, shown.includes(a) ? '#79c487' : '#d5ddd6');
       stroke(streams, '#c2c2c2', z < 14 ? 0.7 : 1.5);
       fill(water, '#c2c2c2');
+      if (use.has('water')) { // the water these areas are chosen for
+        const pick = (key, from) => [...new Set(shown.flatMap(a => land.get(a.id)[key]))].map(i => from[i]);
+        const wide = z < 14 ? 3 : z < 16 ? 5 : 9;
+        stroke(pick('rivers', streams), '#4f9fc4', wide + 1.5);
+        fill(pick('ponds', water), '#a5d5ea');
+        c.setLineDash([]); c.strokeStyle = '#4f9fc4'; c.lineWidth = 0.8; c.stroke();
+        stroke(pick('rivers', streams), '#a5d5ea', wide);
+      }
       if (z >= 13) {
         fill(buildings, z < 14 ? '#d2d2d2' : '#cbcbcb');
         if (z >= 15) { c.setLineDash([]); c.strokeStyle = '#aaa'; c.lineWidth = 0.7; c.stroke(); }
@@ -268,7 +277,6 @@
   addEventListener('pageshow', showVisits);
 
   // List of areas
-  const use = new Set(); // what the reader asked for; an area has to match all of it
   function list() {
     shown = areas.filter(a => [...use].every(k => a[k] === 'yes'));
     $('matches').textContent = !use.size ? 'Pick more than one to narrow the list.'

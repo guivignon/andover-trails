@@ -93,23 +93,33 @@ def main(folder):
             for p in polygons(g.simplify(0.4 * METER)):
                 buildings.append(pack(p.exterior.coords[:-1]))
 
-    water, streams = [], []
+    # big holds ponds of 2 acres or more, and rivers, with their places in the lists.
+    water, streams, big = [], [], []
     for f in features(folder / "water.geojson"):
         p, g = f["properties"], shape(f["geometry"])
         if p["class"] == "swimming_pool" or not touches(g):
             continue
+        size = g.area * SQUEEZE / METER**2
         g = g.simplify(1.5 * METER).intersection(near)
-        water += rings(make_valid(g))
-        streams += [pack(x.coords) for x in lines(g)]
+        shapes, courses = rings(make_valid(g)), [pack(x.coords) for x in lines(g)]
+        if p["class"] == "river" or size >= 8000:
+            big.append((g, range(len(water), len(water) + len(shapes)), range(len(streams), len(streams) + len(courses))))
+        water += shapes
+        streams += courses
 
+    index = json.loads((DATA / "areas.json").read_text(encoding="utf-8"))
+    by_water = {a["id"] for a in index if a["water"] == "yes"}
     land = {}
-    for a in json.loads((DATA / "areas.json").read_text(encoding="utf-8")):
+    for a in index:
         base = json.loads((DATA / a["id"] / "basemap.json").read_text(encoding="utf-8"))
         land[a["id"]] = unary_union([make_valid(shape(f["geometry"])) for f in base["reservation_boundary"]["features"]])
     areas = []
     for name, g in land.items():
         own = g.difference(unary_union([o for n, o in land.items() if n != name]))
         trails = [shape(f["geometry"]) for f in features(DATA / name / "trails.json")]
+        # The ponds and rivers that put this area under "By a pond or river"
+        beside = unary_union(trails).buffer(100 * METER) if name in by_water else None
+        shore = [(p, c) for g_, p, c in big if beside is not None and g_.intersects(beside)]
         dotted = {"closed": [], "maybe": [], "avoid": []}
         for f in features(DATA / name / "closed.json"):
             dotted[{"private": "avoid", "rail": "avoid"}.get(f["properties"]["state"], f["properties"]["state"])] += [pack(x.coords) for x in lines(shape(f["geometry"]).simplify(1 * METER).intersection(near))]
@@ -117,7 +127,8 @@ def main(folder):
                       "land": rings(make_valid(make_valid(g.intersection(town)).simplify(1.5 * METER))),
                       # Not drawn. It tells the visit log about land past the town line.
                       "beyond": rings(make_valid(make_valid(g.difference(near)).simplify(5 * METER))),
-                      "trails": [pack(x.coords) for t in trails for x in lines(t.simplify(1 * METER).intersection(near))], **dotted})
+                      "trails": [pack(x.coords) for t in trails for x in lines(t.simplify(1 * METER).intersection(near))], **dotted,
+                      "ponds": [i for p, _ in shore for i in p], "rivers": [i for _, c in shore for i in c]})
 
     west, south, east, north = town.bounds
     out = {"origin": ORIGIN, "unit": UNIT, "bounds": [[south, west], [north, east]], "town": rings(town),
