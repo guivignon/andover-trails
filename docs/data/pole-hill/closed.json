@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"state":"maybe","source":"state"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.161092,42.620052],[-71.16096,42.620098],[-71.160917,42.620134],[-71.160804,42.620217],[-71.160691,42.620292],[-71.160563,42.620387],[-71.160532,42.620402],[-71.160363,42.62041]]]}}
+]}

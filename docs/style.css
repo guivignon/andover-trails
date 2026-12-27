@@ -42,16 +42,26 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 #trails .len{font-variant-numeric:tabular-nums;font-size:15px}
 .blaze{display:block;width:11px;height:32px;border-radius:1px;background:var(--c);border:1px solid #0006}
 .blaze.none{background:#8a5a34}.blaze.marland{background:#8e3f97}.blaze.blue{background:#2b7de0}.blaze.red{background:#d9292e}
+.blaze.dots{background:radial-gradient(circle,var(--c) 3.6px,transparent 4.2px) 0 0/11px 10.6px,#fff;border:0}
+.noentry{width:20px;height:20px;border-radius:50%;border:2px solid #fff;background:linear-gradient(#fff,#fff) center/10px 3px no-repeat #d0021b;box-shadow:0 1px 3px #0007}
 .blaze.dash{background:repeating-linear-gradient(#cfd8d3 0 7px,transparent 7px 12px);border:0}
 
 .mapwrap{position:relative;height:66vh;height:66svh;min-height:400px;isolation:isolate}
 #map{position:absolute;inset:0;background:#dfe6e0;font:inherit}
 .tools{position:absolute;z-index:1000;top:10px;right:10px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:calc(100% - 70px);font-size:15px;color:#14261e}
+.chk[hidden]{display:none}
+#layers{display:none}
+@media(max-width:819px){
+  #layers{display:block;position:absolute;z-index:1000;top:10px;right:10px;min-height:44px;padding:0 14px;border:0;border-radius:4px;background:#fff;color:#14261e;box-shadow:0 1px 4px #0005;font-size:15px;cursor:pointer}
+  #layers[aria-expanded=true]{background:var(--pine);color:#fff}
+  #layers~.tools{display:none;top:62px;flex-direction:column;align-items:stretch}
+  #layers~.tools.open{display:flex}
+}
 #locate{position:absolute;z-index:1000;top:110px;left:12px;width:44px;height:44px;padding:9px;border:0;border-radius:4px;background:#fff;color:#14261e;box-shadow:0 1px 4px #0005;cursor:pointer}
 #locate[hidden]{display:none}
 #locate[aria-pressed=true]{background:#0a5cff;color:#fff}
 #locate svg{display:block}
-.home #locate{display:flex;align-items:center;gap:8px;width:auto;padding-right:14px;font-size:15px}
+.home #locate{top:12px;left:66px;display:flex;align-items:center;gap:8px;width:auto;padding-right:14px;font-size:15px}
 .home #locate[hidden]{display:none}
 .home #locate svg{width:26px}
 #offline{margin-top:10px;font-size:15px;color:var(--on2)}
@@ -100,7 +110,7 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 .arearow:hover{background:var(--pine2)}
 .soft{color:var(--soft);margin-top:12px;font-size:16px}
 #about h2+p,#how h2+p{margin-top:16px}#how p+p{margin-top:12px}
-#about h3,#how h3{margin-bottom:8px}#about ul+p+h3,#how ul+h3{margin-top:28px}
+#about h3,#how h3{margin-bottom:8px}#about ul+p+h3,#how ul+h3,#how p+h3{margin-top:28px}
 #use-notes,.plain{margin:0;padding-left:20px}
 #use-notes li+li,.plain li+li{margin-top:8px}
 

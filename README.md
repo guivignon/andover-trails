@@ -16,7 +16,7 @@ Interactive draft maps of the trails in Andover, Massachusetts: a town map, plus
 1. Right-click "Trails (edit me)", then Export > Save Features As. Choose GeoJSON and EPSG:4326 (WGS 84).
 2. Run `python3 tools/update-trails.py path/to/export.geojson`, then commit and push.
 
-Set a trail's status to Closed, Not on website or Remove to hide it. Set it to Checked on foot to draw it as a solid line. The town map is drawn from `data/town.json`, so rebuild it after trails or boundaries change: `python3 tools/build-town-map.py <folder>`. The script says which OpenStreetMap files it needs.
+Set a trail's status to Closed to draw it as red dots, or to Not on website or Remove to hide it. Set it to Checked on foot to draw it as a solid line. The town map is drawn from `data/town.json`, so rebuild it after trails or boundaries change: `python3 tools/build-town-map.py <folder>`. The script says which OpenStreetMap files it needs.
 
 ## Credits
 

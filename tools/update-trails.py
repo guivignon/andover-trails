@@ -10,8 +10,12 @@ An export from the "Pole Hill trails" project updates Pole Hill.
 
 It writes docs/data/<area>/trails.json and the mileages in docs/data/areas.json,
 with only what the public pages need. Working notes and parcel measurements stay
-out of the website, and so do trails with the status Closed, Not on website or
-Remove.
+out of the website, and so do trails with the status Not on website or Remove.
+
+Trails that are closed, or may be closed or abandoned, go to
+docs/data/<area>/closed.json and are drawn as dotted lines. That file also holds
+trails found only in the state's data ("source": "state"), which are not in the
+QGIS project. This script keeps those as they are.
 """
 import json
 import math
@@ -20,6 +24,9 @@ import sys
 
 KEEP = ["trail_id", "name", "blaze_color", "trail_type", "status"]
 HIDE = {"Closed", "Not on website", "Remove"}
+# Drawn as "may be closed or abandoned": this reason in left_off, or these ids.
+MAYBE_REASON = "May be one of the closed inside trails"
+MAYBE = {"HP-77"}  # OpenStreetMap marks it as abandoned
 # Also left off the website. Add a trail_id such as "PH-02" to hide it.
 LEAVE_OUT = set()
 DATA = pathlib.Path(__file__).resolve().parent.parent / "docs" / "data"
@@ -33,9 +40,26 @@ def lines(geometry):
     raise SystemExit(f"Expected lines, found {geometry['type']}")
 
 
+def dotted(p):
+    """Whether a trail is closed, may be, or neither."""
+    status = p.get("status")
+    if status == "Closed":
+        return "closed"
+    if status in ("Checked on foot", "Remove"):
+        return None
+    if p.get("trail_id") in MAYBE or p.get("left_off") == MAYBE_REASON:
+        return "maybe"
+    return None
+
+
 def meters(a, b):
     lat = math.radians((a[1] + b[1]) / 2)
     return math.hypot((a[0] - b[0]) * math.cos(lat), a[1] - b[1]) * 111195
+
+
+def write(file, features):
+    body = ",\n".join(json.dumps(f, separators=(",", ":")) for f in features)
+    file.write_text('{"type":"FeatureCollection","features":[\n' + body + "\n]}\n", encoding="utf-8")
 
 
 def main(path):
@@ -44,7 +68,7 @@ def main(path):
     index = json.loads(index_file.read_text(encoding="utf-8"))
     by_title = {a["title"]: a for a in index}
     pole_hill = next(a for a in index if a["id"] == "pole-hill")
-    out, length, unknown = {}, {}, set()
+    out, length, shut, unknown = {}, {}, {}, set()
     for f in source["features"]:
         p = f["properties"]
         if "area" in p:
@@ -57,12 +81,18 @@ def main(path):
         key = area["id"]
         out.setdefault(key, [])
         length.setdefault(key, 0)
-        if not f.get("geometry") or p.get("trail_id") in LEAVE_OUT or p.get("status") in HIDE:
+        shut.setdefault(key, [])
+        if not f.get("geometry") or p.get("trail_id") in LEAVE_OUT or (p.get("status") in HIDE and not dotted(p)):
             continue
         parts = [[[round(c[0], 7), round(c[1], 7)] for c in part] for part in lines(f["geometry"])]
         lon, lat = parts[0][0]
         if not (-72 < lon < -70 and 42 < lat < 43):
             raise SystemExit("These coordinates are not in Andover. Export again with CRS EPSG:4326.")
+        if dotted(p):
+            props = {"state": dotted(p), "source": "project", "trail_id": p.get("trail_id"), "name": p.get("name")}
+            shut[key].append({"type": "Feature", "properties": props,
+                              "geometry": {"type": "MultiLineString", "coordinates": parts}})
+            continue
         props = {k: p.get(k) for k in KEEP}
         # Paths that no other trail map shows are drawn dashed, until someone has checked them.
         doubtful = p["unconfirmed"] if "unconfirmed" in p else (p.get("notes") or "").startswith("Not on the Andover Trails map")
@@ -70,13 +100,16 @@ def main(path):
         out[key].append({"type": "Feature", "properties": props,
                          "geometry": {"type": "MultiLineString", "coordinates": parts}})
         length[key] += sum(meters(a, b) for part in parts for a, b in zip(part, part[1:]))
+    for key, features in shut.items():
+        file = DATA / key / "closed.json"
+        old = json.loads(file.read_text(encoding="utf-8"))["features"] if file.exists() else []
+        features = [f for f in old if f["properties"].get("source") == "state"] + features
+        write(file, features)
     for key, features in out.items():
         if not features:
             print(f"Skipped {key}: every trail in the export is hidden, so the website copy was left alone.")
             continue
-        body = ",\n".join(json.dumps(f, separators=(",", ":")) for f in features)
-        (DATA / key / "trails.json").write_text(
-            '{"type":"FeatureCollection","features":[\n' + body + "\n]}\n", encoding="utf-8")
+        write(DATA / key / "trails.json", features)
         for a in index:
             if a["id"] == key:
                 a["miles"] = round(length[key] / 1609.344, 1)

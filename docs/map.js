@@ -18,6 +18,12 @@
   const LOOP = ['PH-05', 'PH-13', 'PH-18', 'PH-25', 'PH-34', 'PH-35', 'PH-32', 'PH-26', 'PH-21', 'PH-16', 'PH-15', 'PH-10', 'PH-08', 'PH-17', 'PH-23', 'PH-29'];
   const LOOP_TWICE = ['PH-05', 'PH-13', 'PH-18', 'PH-25']; // walked out and back
   const OTHER = POLE_HILL ? 'Unnamed paths' : 'Unnamed trails', DOUBTFUL = 'Unconfirmed paths';
+  // Dotted lines, from closed.json.
+  const SHUT = {
+    closed: { name: 'Closed trails', color: '#d0021b', sub: 'Red dots on the map', tip: 'Closed trail', note: 'Closed by the town. Please stay off these.' },
+    maybe: { name: 'May be closed or abandoned', color: '#5b3fb5', sub: 'Purple dots on the map', tip: 'May be closed or abandoned',
+      note: AREA === 'doyle-link' ? 'The town has closed many trails here, and these may be among them. Please stay off any with a closed sign.' : 'On older or single sources only. They may be overgrown, closed or gone.' },
+  };
   const PALETTE = ['#8a5a34', '#8e3f97', '#0b7f8a', '#c2255c', '#2b7de0', '#5c7c0f', '#5f3dc4', '#b08900'];
 
   const { $, el, link, notes, locator, google, apple } = Trails;
@@ -35,7 +41,7 @@
     other: '<circle cx="11" cy="11" r="6" fill="#fff" stroke="#123a2c" stroke-width="3"/>',
   };
 
-  function start([base, trailData, places, spots, about]) {
+  function start([base, trailData, places, spots, about, shut]) {
     if (!POLE_HILL) document.title = about.title + ' | Andover trails';
     showAbout(about);
     const narrow = innerWidth < 600;
@@ -83,6 +89,7 @@
     $('bg-relief').onclick = () => background('relief');
     $('bg-aerial').onclick = () => background('aerial');
     background('relief');
+    $('layers').onclick = () => $('layers').setAttribute('aria-expanded', $('tools').classList.toggle('open'));
 
     // Trails
     const groups = new Map(), segments = [];
@@ -108,6 +115,31 @@
       g.segs.push(seg);
       g.length += seg.length;
     }
+    // Closed trails, and ones that may be closed or abandoned
+    const shutLayer = L.layerGroup().addTo(map);
+    for (const f of shut.features) {
+      const look = SHUT[f.properties.state], parts = f.geometry.coordinates.map(flip);
+      const opts = { pane: 'trail', renderer: draw.trail, noClip: true, smoothFactor: 0, interactive: false };
+      const under = L.polyline(parts, { ...opts, color: '#fff', weight: 8, opacity: 0.8 }).addTo(shutLayer);
+      const dots = L.polyline(parts, { ...opts, color: look.color, weight: 5, dashArray: '0.1 9' }).addTo(shutLayer);
+      L.polyline(parts, { ...opts, interactive: true, color: '#000', opacity: 0, weight: 24 })
+        .on('click', e => { L.DomEvent.stopPropagation(e); select(look.name); }).bindTooltip(look.tip, { sticky: true }).addTo(shutLayer);
+      const seg = { id: f.properties.trail_id, name: look.name, parts, length: lengthOf(parts), layers: [under, dots] };
+      segments.push(seg);
+      if (!groups.has(look.name)) groups.set(look.name, { ...look, shut: true, segs: [], length: 0 });
+      const g = groups.get(look.name);
+      g.segs.push(seg);
+      g.length += seg.length;
+    }
+    // A no-entry sign on the longer closed trails
+    for (const s of groups.get(SHUT.closed.name)?.segs || []) {
+      if (s.length < 90) continue;
+      const line = s.parts.reduce((a, b) => lengthOf([b]) > lengthOf([a]) ? b : a);
+      L.marker(line[Math.floor(line.length / 2)], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: el('div', 'noentry'), iconSize: [20, 20] }) }).addTo(shutLayer);
+    }
+    $('shut-row').hidden = !shut.features.length;
+    $('show-shut').onchange = e => e.target.checked ? shutLayer.addTo(map) : shutLayer.remove();
+
     $('show-unconfirmed').onchange = e => e.target.checked ? unconfirmed.addTo(map) : unconfirmed.remove();
 
     // Names that follow their line
@@ -119,7 +151,7 @@
       labels.push({ pts, text, cls, lift, id: 'label' + n++ });
     }
     for (const g of groups.values()) {
-      if (g.name === OTHER || g.name === DOUBTFUL) continue;
+      if (g.name === OTHER || g.name === DOUBTFUL || g.shut) continue;
       const longest = g.segs.find(s => s.id === TRAILS[g.name]?.labelOn) || g.segs.reduce((a, b) => b.length > a.length ? b : a);
       lineLabel(longest.parts, g.name, 'tl', -7);
     }
@@ -227,6 +259,7 @@
       const g = groups.get(name);
       if (!g) return;
       if ((name === OTHER && POLE_HILL || name === DOUBTFUL) && !$('show-unconfirmed').checked) $('show-unconfirmed').click();
+      if (g.shut && !$('show-shut').checked) $('show-shut').click();
       press(name);
       show(name, [miles(g.length) + (POLE_HILL ? '' : ' on this map'), g.blaze ? g.blaze.toLowerCase() + ' blazes' : ''].filter(Boolean).join(', ') + '. ' + (g.note || ''), g.segs);
       remember(slug(name));
@@ -335,11 +368,11 @@
     const doubt = groups.get(DOUBTFUL);
     if (doubt) doubt.note = 'On OpenStreetMap, but not on the other maps checked. They may not be real trails.';
     if (other) other.note = !POLE_HILL ? 'Trails with no name on the maps checked.' : 'Short connecting paths. The dashed ones are not on the Andover Trails map and may not be real trails.';
-    const rows = [...groups.values()].sort((a, b) => (a === doubt) - (b === doubt) || (a === other) - (b === other) || !a.blaze - !b.blaze || b.length - a.length);
+    const rows = [...groups.values()].sort((a, b) => !!a.shut - !!b.shut || (a === doubt) - (b === doubt) || (a === other) - (b === other) || !a.blaze - !b.blaze || b.length - a.length);
     $('trails').replaceChildren(...rows.map(g => {
-      const li = el('li'), b = el('button'), name = el('span', '', g.name), mark = el('i', 'blaze' + (g === doubt || (g === other && POLE_HILL) ? ' dash' : ''));
+      const li = el('li'), b = el('button'), name = el('span', '', g.name), mark = el('i', 'blaze' + (g.shut ? ' dots' : g === doubt || (g === other && POLE_HILL) ? ' dash' : ''));
       mark.style.setProperty('--c', g.color);
-      const sub = g === doubt ? 'Dashed on the map' : g === other ? (POLE_HILL ? 'Some unconfirmed' : '') : g.blaze ? g.blaze + ' blazes' : POLE_HILL ? 'Blaze not known' : '';
+      const sub = g.shut ? g.sub : g === doubt ? 'Dashed on the map' : g === other ? (POLE_HILL ? 'Some unconfirmed' : '') : g.blaze ? g.blaze + ' blazes' : POLE_HILL ? 'Blaze not known' : '';
       if (sub) name.append(el('small', '', sub));
       b.dataset.name = g.name;
       b.setAttribute('aria-pressed', 'false');
@@ -370,7 +403,7 @@
       [side, ['The line is right', 'Trail is to the ' + side?.[1], 'Trail is somewhere else', 'No trail here']],
       [/Which line|follow the woods road/.test(title), ['The line is right', 'Trail is off to one side', 'No trail here']],
       [/public way in/.test(title), ['Yes, with a sign', 'Yes, but no sign', 'No way in here']],
-      [/^Is there a/.test(title), ['Yes, a clear trail', 'Yes, but faint', 'No trail here', 'Private or closed']],
+      [/^Is there a/.test(title), ['Yes, a clear trail', 'Yes, but faint', 'Abandoned', 'Closed', 'No trail here']],
       [/paths real/.test(title), ['All real trails', 'Some are real', 'None are real', 'Private or closed']],
       [/cross the water/.test(title), ['Bridge', 'Boardwalk', 'Stepping stones', 'Wade across', 'Trail stops at the water', 'No trail here']],
       [/path end/.test(title), ['Ends where the map shows', 'Ends sooner', 'Keeps going', 'Private or closed', 'No path here']],
@@ -424,7 +457,7 @@
     }));
   }
 
-  const AREA_FILES = ['basemap', 'trails', 'places', 'check-spots', 'about'].map(f => 'data/' + AREA + '/' + f + '.json')
+  const AREA_FILES = ['basemap', 'trails', 'places', 'check-spots', 'about', 'closed'].map(f => 'data/' + AREA + '/' + f + '.json')
     .concat(['relief', 'aerial'].map(f => 'img/' + AREA + '/' + f + '.jpg'), location.pathname + location.search);
 
   // Keep a copy on the phone, so the map opens without signal.
@@ -436,7 +469,7 @@
     }).catch(err => console.warn('Offline copy not saved', err));
   }
 
-  Promise.all(['basemap.json', 'trails.json', 'places.json', 'check-spots.json', 'about.json'].map(load)).then(start).catch(err => {
+  Promise.all(['basemap.json', 'trails.json', 'places.json', 'check-spots.json', 'about.json', 'closed.json'].map(load)).then(start).catch(err => {
     console.error(err);
     $('trails').replaceChildren(el('li', 'wait', 'The map could not load. Reload the page to try again.'));
   });

@@ -110,9 +110,12 @@ def main(folder):
     for name, g in land.items():
         own = g.difference(unary_union([o for n, o in land.items() if n != name]))
         trails = [shape(f["geometry"]) for f in features(DATA / name / "trails.json")]
+        dotted = {"closed": [], "maybe": []}
+        for f in features(DATA / name / "closed.json"):
+            dotted[f["properties"]["state"]] += [pack(x.coords) for x in lines(shape(f["geometry"]).simplify(1 * METER))]
         areas.append({"id": name, "label": label_point(own, town), "size": round(g.area * SQUEEZE / METER**2 / 4047),
                       "land": rings(make_valid(g.simplify(1.5 * METER))),
-                      "trails": [pack(x.coords) for t in trails for x in lines(t.simplify(1 * METER))]})
+                      "trails": [pack(x.coords) for t in trails for x in lines(t.simplify(1 * METER))], **dotted})
 
     west, south, east, north = town.bounds
     out = {"origin": ORIGIN, "unit": UNIT, "bounds": [[south, west], [north, east]], "town": rings(town),

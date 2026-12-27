@@ -45,7 +45,7 @@
   const border = town.town.map(shapeOf), water = town.water.map(shapeOf);
   const streams = single(town.streams), rail = single(town.rail), buildings = single(town.buildings);
   const roads = Object.entries(town.roads).map(([kind, list]) => [kind, single(list)]);
-  const land = new Map(town.areas.map(a => [a.id, { ...a, land: a.land.map(shapeOf), trails: single(a.trails) }]));
+  const land = new Map(town.areas.map(a => [a.id, { ...a, land: a.land.map(shapeOf), trails: single(a.trails), closed: single(a.closed), maybe: single(a.maybe) }]));
 
   function contains(shapes, latlng) {
     const [x, y] = world(latlng.lat, latlng.lng);
@@ -110,6 +110,11 @@
       stroke(rail, '#777', z < 14 ? 1.2 : 2.5);
       if (z >= 14) stroke(rail, '#fff', 1.2, [7, 7]);
       for (const a of areas) stroke(land.get(a.id).trails, shown.includes(a) ? '#17693a' : '#a9b5ab', z < 14 ? 1 : z < 16 ? 1.8 : 2.6);
+      // Dotted: closed, and maybe closed or abandoned
+      if (z >= 14) for (const a of areas) if (shown.includes(a)) {
+        stroke(land.get(a.id).closed, '#d0021b', z < 16 ? 2.5 : 4, [0.1, z < 16 ? 5 : 8]);
+        stroke(land.get(a.id).maybe, '#5b3fb5', z < 16 ? 2.5 : 4, [0.1, z < 16 ? 5 : 8]);
+      }
       c.restore();
       return tile;
     },
