@@ -29,6 +29,7 @@
     rail: { name: 'Crosses live train tracks', color: '#231c00', dashed: true, sub: 'Yellow and black dashes. Do not use.', tip: 'Crosses live train tracks',
       note: 'Dashed because this path crosses live MBTA tracks, and no legal crossing is on record. Trains can come at any time. Do not cross here.' },
   };
+  const PRIVATE_NOTE = 'The tax maps show this as private land. Stay off it unless you have the owner’s permission. Where an open trail runs through, keep to the trail and follow the signs.';
   const WHY = {
     osm: 'Dashed because OpenStreetMap marks this path as private. Stay off it unless you have the owner’s permission.',
     land: 'Dashed because the tax maps show this path mostly on private land. Stay off it unless you have the owner’s permission.',
@@ -52,7 +53,7 @@
     other: '<circle cx="11" cy="11" r="6" fill="#fff" stroke="#123a2c" stroke-width="3"/>',
   };
 
-  function start([base, trailData, places, spots, about, shut]) {
+  function start([base, trailData, places, spots, about, shut, privateLand]) {
     if (!POLE_HILL) document.title = about.title + ' | Andover trails';
     showAbout(about);
     const narrow = innerWidth < 600;
@@ -65,12 +66,12 @@
     map.on('click dragstart', () => map.scrollWheelZoom.enable());
     $('map').addEventListener('mouseleave', () => map.scrollWheelZoom.disable());
 
-    ['bg', 'ctx', 'glow', 'trail', 'text'].forEach((n, i) => { map.createPane(n).style.zIndex = 300 + i * 20; });
+    ['bg', 'ctx', 'private', 'glow', 'trail', 'text'].forEach((n, i) => { map.createPane(n).style.zIndex = 300 + i * 20; });
     map.getPane('text').style.pointerEvents = 'none';
     // The largest maps draw their background on a canvas, which stays quick on phones.
     const large = base.contours_10ft.features.length && trailData.features.length > 300;
     const draw = { ctx: large ? L.canvas({ pane: 'ctx', padding: 0.4 }) : L.svg({ pane: 'ctx', padding: 0.6 }) };
-    for (const p of ['glow', 'trail']) draw[p] = L.svg({ pane: p, padding: 0.6 });
+    for (const p of ['private', 'glow', 'trail']) draw[p] = L.svg({ pane: p, padding: 0.6 });
     const reserve = L.geoJSON(base.reservation_boundary);
     const all = L.latLngBounds(trailData.features.flatMap(f => (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates).flatMap(flip)));
     map.fitBounds((POLE_HILL ? reserve.getBounds() : all).pad(narrow ? 0 : 0.03));
@@ -110,6 +111,22 @@
     $('bg-aerial').onclick = () => background('aerial');
     background('relief');
     $('layers').onclick = () => $('layers').setAttribute('aria-expanded', $('tools').classList.toggle('open'));
+
+    // Private land the paths cross or run beside: thin red stripes, left clear along open trails
+    const NS = 'http://www.w3.org/2000/svg';
+    const stripes = document.createElementNS(NS, 'svg');
+    stripes.setAttribute('aria-hidden', 'true');
+    stripes.style.cssText = 'position:absolute;width:0;height:0';
+    stripes.innerHTML = '<defs><pattern id="stripes" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M1 0V9" stroke="#d0021b" stroke-width="1.5"/></pattern></defs>';
+    document.body.append(stripes);
+    const striped = L.geoJSON(privateLand, { pane: 'private', renderer: draw.private, style: { stroke: false, fillColor: 'url(#stripes)', fillOpacity: 0.75, fillRule: 'evenodd' } })
+      .on('click', e => {
+        L.DomEvent.stopPropagation(e);
+        if (chosen) clear();
+        card('Private land', PRIVATE_NOTE);
+      }).addTo(map);
+    $('private-row').hidden = !privateLand.features.length;
+    $('show-private').onchange = e => e.target.checked ? striped.addTo(map) : striped.remove();
 
     // Trails
     const groups = new Map(), segments = [];
@@ -195,7 +212,6 @@
       roads.set(f.properties.name, [...(roads.get(f.properties.name) || []), ...parts]);
     }
     for (const [name, parts] of [...roads].sort((a, b) => lengthOf(b[1]) - lengthOf(a[1]))) lineLabel(parts, name, 'rl');
-    const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'leaflet-zoom-hide');
     svg.style.cssText = 'position:absolute;overflow:visible;width:1px;height:1px';
@@ -487,6 +503,13 @@
       return li;
     }));
 
+    if (privateLand.features.length) {
+      const li = el('li', 'key'), name = el('span', '', 'Private land');
+      name.append(el('small', '', 'Thin red stripes. Stay off, except on a trail running through.'));
+      li.append(el('i', 'blaze stripes'), name);
+      $('trails').append(li);
+    }
+
     const fromHash = () => {
       const spot = checks.find(s => 'spot-' + s.num === location.hash.slice(1));
       if (spot) {
@@ -566,7 +589,7 @@
     }));
   }
 
-  const AREA_FILES = ['basemap', 'trails', 'places', 'check-spots', 'about', 'closed'].map(f => 'data/' + AREA + '/' + f + '.json')
+  const AREA_FILES = ['basemap', 'trails', 'places', 'check-spots', 'about', 'closed', 'private'].map(f => 'data/' + AREA + '/' + f + '.json')
     .concat(['relief', 'aerial'].map(f => 'img/' + AREA + '/' + f + '.jpg'), location.pathname + location.search);
 
   // Keep a copy on the phone, so the map opens without signal.
@@ -578,7 +601,7 @@
     }).catch(err => console.warn('Offline copy not saved', err));
   }
 
-  Promise.all(['basemap.json', 'trails.json', 'places.json', 'check-spots.json', 'about.json', 'closed.json'].map(load)).then(start).catch(err => {
+  Promise.all(['basemap.json', 'trails.json', 'places.json', 'check-spots.json', 'about.json', 'closed.json', 'private.json'].map(load)).then(start).catch(err => {
     console.error(err);
     $('trails').replaceChildren(el('li', 'wait', 'The map could not load. Reload the page to try again.'));
   });

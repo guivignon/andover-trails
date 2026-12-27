@@ -46,6 +46,8 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 .blaze.none{background:#8a5a34}.blaze.marland{background:#8e3f97}.blaze.blue{background:#2b7de0}.blaze.red{background:#d9292e}
 .blaze.dots{background:radial-gradient(circle,var(--c) 3.6px,transparent 4.2px) 0 0/11px 10.6px,#fff;border:0}
 .blaze.tape{background:repeating-linear-gradient(#231c00 0 5px,#ffd21f 5px 10px);border:0}
+.blaze.stripes{background:repeating-linear-gradient(135deg,#d0021b 0 1.5px,#fff 1.5px 5px);border:0}
+#trails .key{display:grid;grid-template-columns:12px 1fr;gap:0 14px;align-items:center;min-height:46px;padding:5px 8px;line-height:1.25}
 .parkmark{display:grid;place-items:center;cursor:pointer}
 .parkmark .pin svg{width:26px;height:26px}
 #visit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 12px;border-radius:4px;background:var(--sun);color:#231c00;box-shadow:0 2px 10px #0006;font-weight:700;font-size:16px;line-height:1.3}
