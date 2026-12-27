@@ -34,8 +34,9 @@
     </div>
     <div class="panel list" id="areas">
       <div class="filter" role="group" aria-label="Show areas for">
-        <button data-use="all" aria-pressed="true">All</button><button data-use="run" aria-pressed="false">Good for running</button><button data-use="bike" aria-pressed="false">Bikes allowed</button>
+        <button data-use="all" aria-pressed="true">All</button><button data-use="run" aria-pressed="false">Good for running</button><button data-use="bike" aria-pressed="false">Bikes allowed</button><button data-use="water" aria-pressed="false">By a pond or river</button>
       </div>
+      <p id="matches" role="status">Pick more than one to narrow the list.</p>
       <ul id="trails"><li class="wait">Loading areas…</li></ul>
     </div>
     <div class="mapwrap"><div id="map" role="region" aria-label="Map of trail areas in Andover"></div>
@@ -54,6 +55,8 @@
       <div>
         <h3>Closed and abandoned trails</h3>
         <p>Red dots mark trails the town has closed. Please stay off them. Purple dots mark trails that may be closed or abandoned, such as those only the state's older data shows.</p>
+        <h3>By a pond or river</h3>
+        <p>In these places, at least 4 of every 10 miles of trail are within about 330 ft of a river or a pond of 2 acres or more.</p>
         <h3>What is left off</h3>
         <ul class="plain">
           <li>Paths that are mostly on private land, or marked private.</li>

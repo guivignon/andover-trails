@@ -24,6 +24,8 @@ header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-betw
 header a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
 header a:hover{text-decoration:underline}
 .brand{font-weight:800;font-size:20px}
+.brand.back{gap:8px}
+.back svg,#back svg{flex:none;width:24px;height:24px}
 nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 
 /* map and trail list */
@@ -52,11 +54,15 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 .chk[hidden]{display:none}
 #layers{display:none}
 @media(max-width:819px){
+  #back~#locate{top:164px}
+  .mapwrap:has(#back) .leaflet-top.leaflet-left{top:54px}
   #layers{display:block;position:absolute;z-index:1000;top:10px;right:10px;min-height:44px;padding:0 14px;border:0;border-radius:4px;background:#fff;color:#14261e;box-shadow:0 1px 4px #0005;font-size:15px;cursor:pointer}
   #layers[aria-expanded=true]{background:var(--pine);color:#fff}
   #layers~.tools{display:none;top:62px;flex-direction:column;align-items:stretch}
   #layers~.tools.open{display:flex}
 }
+#back{position:absolute;z-index:1000;top:10px;left:10px;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 9px;border-radius:4px;background:var(--pine);color:#fff;box-shadow:0 1px 4px #0005;font-size:15px;font-weight:700;text-decoration:none}
+#back:hover{background:var(--pine2);text-decoration:underline}
 #locate{position:absolute;z-index:1000;top:110px;left:12px;width:44px;height:44px;padding:9px;border:0;border-radius:4px;background:#fff;color:#14261e;box-shadow:0 1px 4px #0005;cursor:pointer}
 #locate[hidden]{display:none}
 #locate[aria-pressed=true]{background:#0a5cff;color:#fff}
@@ -91,7 +97,7 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 .pin svg{flex:none;width:22px;height:22px;filter:none}
 .pin span{text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,0 0 4px #fff}
 .pin.under{position:relative}.pin.under span{position:absolute;top:24px;left:11px;transform:translateX(-50%)}
-.far .pin.minor span{display:none}
+.far .pin.minor span,.pin span.gone{display:none}
 .far .pin.many svg{width:14px;height:14px;margin:4px}
 
 /* uses, alerts and the list of areas */
@@ -126,9 +132,12 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 .island{position:absolute;width:max-content;max-width:112px;transform:translate(-50%,-50%);padding:2px 3px;text-align:center;font:700 14px/1.08 "National Park","Trebuchet MS",sans-serif;color:#0a3a1f;text-decoration:none;text-wrap:balance;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,0 0 5px #fff;pointer-events:auto}
 .leaflet-container a.island{color:#0a3a1f}
 .island:hover,.island.on,.island:focus-visible{text-decoration:underline;text-decoration-thickness:2px}
-.island.on{visibility:visible;z-index:2;background:var(--sun);text-shadow:none}
-.island.off:not(.on){visibility:hidden}
-.leaflet-container a.poplink{display:inline-flex;align-items:center;min-height:32px;font:700 17px/1.2 "National Park","Trebuchet MS",sans-serif;color:#0f5a3d}
+.island.off{visibility:hidden}
+#info .poplink{display:flex;width:fit-content;align-items:center;min-height:44px;font-weight:700;font-size:17px;color:#0f5a3d}
+
+.areaname{padding:4px 9px;border:0;border-radius:4px;background:var(--sun);color:#0a3a1f;font:700 15px/1.2 "National Park","Trebuchet MS",sans-serif}
+.areaname::before{border-top-color:var(--sun)!important}
+#matches{margin:8px 0 2px;font-size:15px;color:var(--soft)}
 
 /* directions */
 #go{margin-top:14px;line-height:1.35}
@@ -212,6 +221,7 @@ footer p{max-width:85ch}
 footer p+p{margin-top:12px}
 
 @media(min-width:820px){
+  #back{display:none}
   .hero{grid-template-columns:minmax(290px,370px) 1fr;height:calc(100vh - 52px);min-height:620px;max-height:1000px}
   .hero{grid-template-rows:auto minmax(150px,1fr)}
   .intro{max-height:72vh;overflow-y:auto}

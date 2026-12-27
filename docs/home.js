@@ -169,17 +169,65 @@
   placeLabels();
   document.fonts?.ready.then(placeLabels);
 
-  // The green itself can be tapped too. If its name is hidden, show it first.
+  // Pointing at an area outlines all of it and shows its name. On a touch
+  // screen the first tap does that, and the name then opens the area's map.
   const areaAt = latlng => contains(border, latlng) && [...bySize].reverse().find(a => shown.includes(a) && contains(land.get(a.id).land, latlng));
-  map.on('click', e => {
-    const a = areaAt(e.latlng);
+  const edges = new Map(), beside = L.tooltip({ className: 'areaname', direction: 'top', offset: [0, -10], opacity: 1 });
+  let lit = null;
+  function light(a) {
+    if (lit === a) return;
+    if (lit) {
+      labels.get(lit.id).classList.remove('on');
+      edges.get(lit.id).remove();
+      beside.remove();
+    }
+    lit = a;
     if (!a) return;
-    if (!labels.get(a.id).classList.contains('off')) { location.href = page(a); return; }
-    const name = el('a', 'poplink', a.title);
-    name.href = page(a);
-    L.popup({ closeButton: false }).setLatLng(e.latlng).setContent(name).openOn(map);
+    if (!edges.has(a.id)) {
+      const parts = town.areas.find(t => t.id === a.id).land.map(p => p.map(outline)), look = { fill: false, interactive: false, lineJoin: 'round' };
+      edges.set(a.id, L.layerGroup([L.polygon(parts, { ...look, color: '#fff', weight: 7 }), L.polygon(parts, { ...look, color: '#0a3a1f', weight: 3.5 })]));
+    }
+    edges.get(a.id).addTo(map);
+    labels.get(a.id).classList.add('on');
+    nameBeside(null);
+  }
+  // Where the area's own name is hidden, show it above the outline. Where that
+  // is out of sight too, show it by the pointer.
+  function nameBeside(latlng) {
+    const view = map.getBounds(), name = labels.get(lit.id);
+    if (!name.classList.contains('off') && view.contains(land.get(lit.id).label)) return beside.remove();
+    const box = L.latLngBounds(town.areas.find(t => t.id === lit.id).land.flatMap(p => outline(p[0])));
+    const top = L.latLng(box.getNorth(), box.getCenter().lng), at = view.pad(-0.06).contains(top) || !latlng ? top : latlng;
+    beside.setContent(el('span', '', lit.title)).setLatLng(at).addTo(map);
+  }
+  function point(latlng) {
+    const a = areaAt(latlng) || null;
+    light(a);
+    $('map').style.cursor = a ? 'pointer' : '';
+    if (a) nameBeside(latlng);
+    return a;
+  }
+  let touch = false;
+  $('map').addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; }, true);
+  map.on('mousemove', e => { if (!touch) point(e.latlng); });
+  map.on('mouseout', () => { if (!touch) light(null); });
+  map.on('click', e => {
+    if (!touch) { const a = areaAt(e.latlng); if (a) location.href = page(a); return; }
+    // Some areas are thin, so a finger may land just beside the green.
+    const near = [e.containerPoint, ...[7, 14].flatMap(r => [0, 1, 2, 3, 4, 5, 6, 7].map(i => e.containerPoint.add([r * Math.cos(i * Math.PI / 4), r * Math.sin(i * Math.PI / 4)])))];
+    const a = near.map(q => areaAt(map.containerPointToLatLng(q))).find(Boolean) || null;
+    light(a);
+    if (!a) { $('info').hidden = true; return; }
+    const open = el('a', 'poplink', 'Open the map');
+    open.href = page(a);
+    say(a.title, open);
   });
-  map.on('mousemove', e => { $('map').style.cursor = areaAt(e.latlng) ? 'pointer' : ''; });
+  for (const a of areas) {
+    const name = labels.get(a.id);
+    name.addEventListener('mouseenter', () => { if (!touch) light(a); });
+    name.addEventListener('focus', () => light(a));
+    name.addEventListener('blur', () => light(null));
+  }
 
   // In town, or close enough that the true position could be.
   function nearTown(p, meters) {
@@ -187,38 +235,42 @@
     const up = Math.min(meters, 8000) / 111320, across = up / Math.cos(p.lat * Math.PI / 180);
     return [0, 1, 2, 3, 4, 5, 6, 7].some(i => contains(border, L.latLng(p.lat + up * Math.sin(i * Math.PI / 4), p.lng + across * Math.cos(i * Math.PI / 4))));
   }
-  const say = (title, text) => {
+  function say(title, text) {
     const close = el('button', '', '×');
     close.setAttribute('aria-label', 'Close message');
     close.onclick = () => { $('info').hidden = true; };
-    $('info').replaceChildren(el('b', '', title), el('div', '', text), close);
+    $('info').replaceChildren(el('b', '', title), text.nodeType ? text : el('div', '', text), close);
     $('info').hidden = false;
-  };
+  }
   locator(map, { button: $('locate'), inside: nearTown, say, zoom: 15,
     away: p => 'Your device puts you about ' + (p.distanceTo(L.latLngBounds(town.bounds).getCenter()) / 1609.344).toFixed(1) + ' miles from the middle of Andover. Your dot will show when you are in town.' });
 
   // List of areas
-  let use = 'all';
+  const use = new Set(); // what the reader asked for; an area has to match all of it
   function list() {
-    shown = areas.filter(a => use === 'all' || a[use] === 'yes');
+    shown = areas.filter(a => [...use].every(k => a[k] === 'yes'));
+    $('matches').textContent = !use.size ? 'Pick more than one to narrow the list.'
+      : !shown.length ? 'No place matches all of these.' : shown.length === 1 ? '1 place matches.' : shown.length + ' places match.';
     placeLabels();
     const done = Object.values(notes.all());
     $('trails').replaceChildren(...shown.map(a => {
       const li = el('li'), row = el('a', 'arearow'), name = el('span', '', a.title), n = done.filter(d => d.area === a.id).length;
       row.href = page(a);
-      name.append(el('small', '', ['walking', RUN[a.run], BIKE[a.bike]].filter(Boolean).join(', ')));
+      name.append(el('small', '', ['walking', RUN[a.run], BIKE[a.bike], a.water === 'yes' && 'by the water'].filter(Boolean).join(', ')));
       if (n) name.append(el('small', '', n + ' of ' + a.spots + ' spots noted'));
       row.append(name, el('span', 'len', a.miles.toFixed(1) + ' mi'));
-      const lit = on => labels.get(a.id).classList.toggle('on', on);
-      row.addEventListener('mouseenter', () => lit(true));
-      row.addEventListener('mouseleave', () => lit(false));
+      row.addEventListener('mouseenter', () => light(a));
+      row.addEventListener('mouseleave', () => light(null));
       li.append(row);
       return li;
     }));
   }
   for (const b of document.querySelectorAll('.filter button')) b.onclick = () => {
-    use = b.dataset.use;
-    for (const o of document.querySelectorAll('.filter button')) o.setAttribute('aria-pressed', o === b);
+    const k = b.dataset.use;
+    if (k === 'all') use.clear();
+    else if (!use.delete(k)) use.add(k);
+    for (const o of document.querySelectorAll('.filter button')) o.setAttribute('aria-pressed', o.dataset.use === 'all' ? !use.size : use.has(o.dataset.use));
+    light(null);
     list();
     // Adding the layer again redraws it. Leaflet's redraw() would use tiles between whole zooms.
     base.remove().addTo(map);

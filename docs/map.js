@@ -142,34 +142,35 @@
 
     $('show-unconfirmed').onchange = e => e.target.checked ? unconfirmed.addTo(map) : unconfirmed.remove();
 
-    // Names that follow their line
+    // Names that follow their line. Trail names go first, then road names,
+    // longest road first. A name that would touch anything already placed moves
+    // along its line, or is left out until the reader zooms in.
     const labels = [];
-    let n = 0;
-    function lineLabel(parts, text, cls, lift) {
-      let pts = parts.reduce((a, b) => lengthOf([b]) > lengthOf([a]) ? b : a);
-      if (pts[0][1] > pts[pts.length - 1][1]) pts = [...pts].reverse();
-      labels.push({ pts, text, cls, lift, id: 'label' + n++ });
-    }
+    const lineLabel = (parts, text, cls) => labels.push({ text, cls, id: 'label' + labels.length,
+      lines: [...parts].sort((a, b) => lengthOf([b]) - lengthOf([a])).slice(0, 6).map(l => l[0][1] > l[l.length - 1][1] ? [...l].reverse() : l) });
     for (const g of groups.values()) {
       if (g.name === OTHER || g.name === DOUBTFUL || g.shut) continue;
-      const longest = g.segs.find(s => s.id === TRAILS[g.name]?.labelOn) || g.segs.reduce((a, b) => b.length > a.length ? b : a);
-      lineLabel(longest.parts, g.name, 'tl', -7);
+      const first = g.segs.find(s => s.id === TRAILS[g.name]?.labelOn);
+      lineLabel(first ? first.parts : g.segs.flatMap(s => s.parts), g.name, 'tl');
     }
-    const roads = {};
+    const roads = new Map();
     for (const f of base.roads.features) {
       if (!f.properties.name) continue;
       const parts = (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates).map(flip);
-      const r = roads[f.properties.name];
-      if (!r || lengthOf(parts) > lengthOf(r)) roads[f.properties.name] = parts;
+      roads.set(f.properties.name, [...(roads.get(f.properties.name) || []), ...parts]);
     }
-    for (const name in roads) lineLabel(roads[name], name, 'rl', 4);
+    for (const [name, parts] of [...roads].sort((a, b) => lengthOf(b[1]) - lengthOf(a[1]))) lineLabel(parts, name, 'rl');
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'leaflet-zoom-hide');
     svg.style.cssText = 'position:absolute;overflow:visible;width:1px;height:1px';
     map.getPane('text').append(svg);
-    // A gently smoothed stretch in the middle of the line, so letters don't collide at bends.
-    function labelPath(pts, letters) {
+    const pen = document.createElement('canvas').getContext('2d');
+    const widthOf = l => {
+      pen.font = (l.cls === 'tl' ? '700 14px' : '600 13px') + ' "National Park","Trebuchet MS",sans-serif';
+      return pen.measureText(l.text).width;
+    };
+    const steps = pts => { // a point every 4 pixels
       const px = pts.map(c => map.latLngToLayerPoint(c)), even = [];
       let carry = 0;
       for (let i = 1; i < px.length; i++) {
@@ -177,28 +178,78 @@
         for (; carry <= d; carry += 4) even.push(a.add(px[i].subtract(a).multiplyBy(carry / (d || 1))));
         carry -= d;
       }
-      const total = even.length * 4;
-      if (total < letters * 7.5 + 12) return null; // no room at this zoom
-      const room = Math.min(total, letters * 8.5 + 40);
-      const from = Math.floor((total - room) / 8), mid = even.slice(from, from + Math.ceil(room / 4));
-      const w = 14;
+      return even;
+    };
+    // A gently smoothed stretch of the line, so letters don't collide at bends.
+    function stretch(even, width, where) {
+      const room = Math.ceil((width + 24) / 4);
+      if (even.length < room) return null; // no room at this zoom
+      const from = Math.round((even.length - room) * where), mid = even.slice(from, from + room);
       const soft = mid.map((_, i) => {
-        const r = Math.min(w, i, mid.length - 1 - i), near = mid.slice(i - r, i + r + 1);
+        const r = Math.min(14, i, mid.length - 1 - i), near = mid.slice(i - r, i + r + 1);
         return near.reduce((s, q) => s.add(q), L.point(0, 0)).divideBy(near.length);
       });
-      return 'M' + soft.map(q => q.x.toFixed(1) + ' ' + q.y.toFixed(1)).join('L');
+      const heading = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+      for (let i = 4; i < soft.length - 4; i++) {
+        const turn = Math.abs(heading(soft[i - 4], soft[i]) - heading(soft[i], soft[i + 4]));
+        if (Math.min(turn, 2 * Math.PI - turn) > 0.5) return null; // letters would run into each other
+      }
+      let run = 0;
+      for (let i = 1; i < soft.length; i++) run += soft[i].distanceTo(soft[i - 1]);
+      // Too tight a bend, or not enough left for the whole name
+      return run < width + 4 || soft[0].distanceTo(soft[soft.length - 1]) < run * 0.88 ? null : soft;
     }
+    const discs = (box, corner) => { // a rectangle on the page, as a row of circles
+      const r = box.height / 2, out = [];
+      if (!r) return out;
+      for (let x = Math.min(r, box.width / 2); ; x += r) {
+        out.push({ x: box.left - corner.left + Math.min(x, box.width - r), y: box.top - corner.top + r, r: r + 1 });
+        if (x >= box.width - r) return out;
+      }
+    };
+    const touches = (a, b) => a.some(p => b.some(q => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < (p.r + q.r) ** 2));
     function drawLabels() {
+      $('map').classList.toggle('far', map.getZoom() < 17);
+      const corner = map.getPane('mapPane').getBoundingClientRect(), taken = [];
+      const signs = [...document.querySelectorAll('#map .pin, #map .spot')];
+      for (const e of signs) taken.push(...discs((e.querySelector('svg') || e).getBoundingClientRect(), corner));
+      // Names of entrances and other places
+      for (const e of signs) {
+        const name = e.querySelector('span');
+        if (!name) continue;
+        name.classList.remove('gone');
+        const box = name.getBoundingClientRect();
+        if (!box.width) continue;
+        const own = discs((e.querySelector('svg')).getBoundingClientRect(), corner);
+        const row = discs(box, corner), others = taken.filter(t => !own.some(o => o.x === t.x && o.y === t.y));
+        if (touches(row, others)) name.classList.add('gone');
+        else taken.push(...row);
+      }
       svg.replaceChildren();
       for (const l of labels) {
-        const d = labelPath(l.pts, l.text.length);
-        if (!d) continue;
-        const path = document.createElementNS(NS, 'path'), text = document.createElementNS(NS, 'text'), tp = document.createElementNS(NS, 'textPath');
-        path.id = l.id;
-        path.setAttribute('fill', 'none');
-        path.setAttribute('d', d);
+        const width = widthOf(l);
+        let path = null, row;
+        search: for (const line of l.lines) {
+          const even = steps(line);
+          for (const where of [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95]) {
+            const soft = stretch(even, width, where);
+            if (!soft) continue;
+            // Trail names sit above their line, road names on it.
+            row = soft.map((p, i) => {
+              const a = soft[Math.max(0, i - 1)], b = soft[Math.min(soft.length - 1, i + 1)], d = a.distanceTo(b) || 1, up = l.cls === 'tl' ? 12 : 0;
+              return { x: p.x + (b.y - a.y) / d * up, y: p.y - (b.x - a.x) / d * up, r: 9 };
+            });
+            if (!touches(row, taken)) { path = soft; break search; }
+          }
+        }
+        if (!path) continue;
+        taken.push(...row);
+        const track = document.createElementNS(NS, 'path'), text = document.createElementNS(NS, 'text'), tp = document.createElementNS(NS, 'textPath');
+        track.id = l.id;
+        track.setAttribute('fill', 'none');
+        track.setAttribute('d', 'M' + path.map(q => q.x.toFixed(1) + ' ' + q.y.toFixed(1)).join('L'));
         text.setAttribute('class', l.cls);
-        text.setAttribute('dy', l.lift);
+        text.setAttribute('dy', l.cls === 'tl' ? -7 : 4);
         text.setAttribute('text-anchor', 'middle');
         tp.setAttribute('href', '#' + l.id);
         tp.setAttribute('startOffset', '50%');
@@ -206,13 +257,9 @@
         text.append(tp);
         const halo = text.cloneNode(true);
         halo.classList.add('halo');
-        svg.append(path, halo, text);
+        svg.append(track, halo, text);
       }
-      $('map').classList.toggle('far', map.getZoom() < 17);
     }
-    map.on('zoomend viewreset', drawLabels);
-    drawLabels();
-    document.fonts?.ready.then(drawLabels);
 
     // Places
     const crowded = places.features.filter(f => f.properties.kind === 'Entrance').length > 5;
@@ -356,7 +403,7 @@
     }
     addEventListener('pageshow', () => checks.forEach(mark));
     if ($('show-spots').checked) spotLayer.addTo(map);
-    $('show-spots').onchange = e => { if (e.target.checked) spotLayer.addTo(map); else { spotLayer.remove(); closeSpot(); } };
+    $('show-spots').onchange = e => { if (e.target.checked) spotLayer.addTo(map); else { spotLayer.remove(); closeSpot(); } drawLabels(); };
 
     // Your position
     const area = L.latLngBounds(base.bounds);
@@ -394,6 +441,9 @@
     addEventListener('hashchange', fromHash);
     fromHash();
     new ResizeObserver(() => map.invalidateSize()).observe($('map'));
+    map.on('zoomend viewreset', drawLabels);
+    drawLabels();
+    document.fonts?.ready.then(drawLabels);
   }
 
   // Ways to put right each kind of doubt. "Something else" goes with the text box.
