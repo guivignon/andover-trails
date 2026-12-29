@@ -175,5 +175,41 @@ const Trails = (() => {
     });
   }
 
-  return { $, el, link, notes, locator, google, apple, googlePin, applePin, visits, within };
+  // Pinching on a trackpad zooms the map. Left alone, the browser would enlarge the
+  // whole page like a picture. Most browsers report the pinch as a wheel with ctrl
+  // held; Safari on a Mac has its own gesture events.
+  function pinchZoom(map) {
+    const box = map.getContainer();
+    let zoom = null, center, frame, timer, from;
+    const draw = () => { frame = null; map._move(center, zoom, { pinch: true, round: false }); };
+    const by = (levels, e) => {
+      if (zoom === null) { map._stop(); zoom = map.getZoom(); center = map.getCenter(); map._moveStart(true, false); }
+      const off = map.mouseEventToContainerPoint(e).subtract(map.getSize().divideBy(2));
+      const held = map.unproject(map.project(center, zoom).add(off), zoom);
+      zoom = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), zoom + levels));
+      center = map.unproject(map.project(held, zoom).subtract(off), zoom);
+      frame ??= requestAnimationFrame(draw);
+      clearTimeout(timer);
+      timer = setTimeout(end, 160);
+    };
+    const end = () => {
+      cancelAnimationFrame(frame);
+      frame = null;
+      const to = map._limitZoom(zoom), at = center;
+      zoom = null;
+      map._resetView(at, to, true);
+    };
+    const own = e => { e.preventDefault(); e.stopPropagation(); };
+    box.addEventListener('wheel', e => {
+      if (!e.ctrlKey) return;
+      own(e);
+      by(-Math.max(-40, Math.min(40, e.deltaY * (e.deltaMode ? 20 : 1))) / 69, e);
+    }, { passive: false, capture: true });
+    if ('ontouchstart' in window) return; // Leaflet handles fingers on a screen
+    box.addEventListener('gesturestart', e => { own(e); from = e.scale; }, { passive: false });
+    box.addEventListener('gesturechange', e => { own(e); by(Math.log2(e.scale / from), e); from = e.scale; }, { passive: false });
+    box.addEventListener('gestureend', own, { passive: false });
+  }
+
+  return { $, el, link, notes, locator, google, apple, googlePin, applePin, visits, within, pinchZoom };
 })();

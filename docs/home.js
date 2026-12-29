@@ -1,5 +1,5 @@
 (async () => {
-  const { $, el, notes, locator, visits } = Trails;
+  const { $, el, notes, locator, visits, pinchZoom } = Trails;
   const load = f => fetch('data/' + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); });
   const page = a => a.id === 'pole-hill' ? 'pole-hill.html' : 'area.html?a=' + a.id;
   const BIKE = { yes: 'bikes allowed', no: 'no bikes', ask: 'bikes: check first' };
@@ -136,6 +136,7 @@
   L.control.zoom({ position: 'topleft' }).addTo(map);
   L.control.scale({ position: 'bottomleft' }).addTo(map);
   map.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, MassGIS');
+  pinchZoom?.(map); // missing if the browser still holds the older common.js
   map.on('click dragstart', () => map.scrollWheelZoom.enable());
   $('map').addEventListener('mouseleave', () => map.scrollWheelZoom.disable());
   map.fitBounds(town.bounds, { padding: [4, 4] });
@@ -152,37 +153,85 @@
   };
   L.polygon(town.town.map(p => p.map(outline)), { fill: false, color: '#5a5a5a', weight: 1.75, interactive: false }).addTo(map);
 
-  // The only names on the map: one on each green area. Where names would
-  // collide, the larger area keeps its name until the reader zooms in.
-  const labels = new Map();
+  // The only names on the map: one for each green area. A name moves to stay on
+  // the part of its area in view. Where names would collide, the larger area
+  // keeps its name until the reader zooms in.
+  const labels = new Map(), marks = new Map();
   for (const a of areas) {
     const name = el('a', 'island', a.title);
     name.href = page(a);
-    // Leaflet would otherwise treat a tap on the name as the start of a drag.
-    L.DomEvent.disableClickPropagation(name);
+    name.draggable = false;
+    // The map can be dragged and pinched from a name, so only a clean tap opens the page.
+    name.addEventListener('click', e => { e.stopPropagation(); if (map.dragging.moved()) e.preventDefault(); });
     const spot = el('div');
     spot.append(name);
-    L.marker(land.get(a.id).label, { keyboard: false, interactive: false, icon: L.divIcon({ className: 'islandmark', html: spot, iconSize: [0, 0] }) }).addTo(map);
+    marks.set(a.id, L.marker(land.get(a.id).label, { keyboard: false, interactive: false, icon: L.divIcon({ className: 'islandmark', html: spot, iconSize: [0, 0] }) }).addTo(map));
     labels.set(a.id, name);
   }
   const bySize = [...areas].sort((a, b) => land.get(b.id).size - land.get(a.id).size);
+  const STEP = 20; // pixels between the places tried for a name
+  // Places for a name, best first: its usual place, where it is now, on the green in
+  // view with the most green around it, then just above or below a small area.
+  function* placesFor(a, w, h, size) {
+    const { label, land: shapes } = land.get(a.id), k = 2 ** map.getZoom(), o = map.getPixelBounds().min;
+    yield map.latLngToContainerPoint(label);
+    yield map.latLngToContainerPoint(marks.get(a.id).getLatLng());
+    const box = [Infinity, Infinity, -Infinity, -Infinity], green = new Map();
+    for (const { box: b } of shapes) {
+      const x0 = b[0] * k - o.x, y0 = b[1] * k - o.y, x1 = b[2] * k - o.x, y1 = b[3] * k - o.y;
+      if (x1 < 0 || y1 < 0 || x0 > size.x || y0 > size.y) continue;
+      box[0] = Math.min(box[0], x0); box[1] = Math.min(box[1], y0); box[2] = Math.max(box[2], x1); box[3] = Math.max(box[3], y1);
+    }
+    if (box[0] === Infinity) return;
+    const i1 = Math.floor(Math.min(size.x, box[2]) / STEP), j1 = Math.floor(Math.min(size.y, box[3]) / STEP);
+    for (let i = Math.ceil(Math.max(0, box[0]) / STEP); i <= i1; i++) for (let j = Math.ceil(Math.max(0, box[1]) / STEP); j <= j1; j++) {
+      if (contains(shapes, map.containerPointToLatLng([i * STEP, j * STEP]))) green.set(i * 1000 + j, [i, j]);
+    }
+    const around = ([i, j]) => {
+      let n = 0;
+      for (let di = -3; di <= 3; di++) for (let dj = -2; dj <= 2; dj++) if (green.has((i + di) * 1000 + j + dj)) n++;
+      return n;
+    };
+    yield* [...green.values()].map(g => [around(g), g]).sort((p, q) => q[0] - p[0]).map(([, [i, j]]) => L.point(i * STEP, j * STEP));
+    // Above or below the area's largest piece, and never touching another area's green.
+    const wide = ({ box: b }) => (b[2] - b[0]) * (b[3] - b[1]);
+    const { box: main } = shapes.reduce((p, q) => wide(q) > wide(p) ? q : p);
+    const x = (main[0] + main[2]) / 2 * k - o.x, y0 = main[1] * k - o.y, y1 = main[3] * k - o.y;
+    if ((main[2] - main[0]) * k > 2.5 * w || y1 - y0 > 5 * h) return;
+    yield* [L.point(x, y1 + h), L.point(x, y0 - h)].filter(p => [-1, -0.5, 0, 0.5, 1].every(i => [-1, 0, 1].every(j => {
+      const under = areaAt(map.containerPointToLatLng([p.x + i * w, p.y + j * h]));
+      return !under || under === a;
+    })));
+  }
   function placeLabels() {
-    const taken = [];
+    const size = map.getSize(), frame = $('map').getBoundingClientRect(), taken = [];
+    for (const e of [...document.querySelectorAll('.leaflet-control'), $('locate')]) {
+      const r = e.getBoundingClientRect();
+      if (r.width) taken.push({ x: r.left - frame.left + r.width / 2, y: r.top - frame.top + r.height / 2, w: r.width / 2, h: r.height / 2 });
+    }
     for (const a of bySize) {
-      const name = labels.get(a.id), p = map.latLngToLayerPoint(land.get(a.id).label);
-      const w = name.offsetWidth / 2 + 2, h = name.offsetHeight / 2 + 1;
-      const fits = shown.includes(a) && !taken.some(t => Math.abs(t.x - p.x) < t.w + w && Math.abs(t.y - p.y) < t.h + h);
-      name.classList.toggle('off', !fits);
-      if (fits) taken.push({ x: p.x, y: p.y, w, h });
+      const name = labels.get(a.id), w = name.offsetWidth / 2 + 2, h = name.offsetHeight / 2 + 1;
+      let spot = null;
+      if (shown.includes(a)) for (const p of placesFor(a, w, h, size)) {
+        if (p.x < w || p.y < h || p.x > size.x - w || p.y > size.y - h) continue;
+        if (taken.some(t => Math.abs(t.x - p.x) < t.w + w && Math.abs(t.y - p.y) < t.h + h)) continue;
+        spot = p;
+        break;
+      }
+      name.classList.toggle('off', !spot);
+      if (spot) {
+        taken.push({ x: spot.x, y: spot.y, w, h });
+        marks.get(a.id).setLatLng(map.containerPointToLatLng(spot));
+      } else marks.get(a.id).setLatLng(land.get(a.id).label);
     }
   }
-  map.on('zoomend resize', placeLabels);
-  placeLabels();
-  document.fonts?.ready.then(placeLabels);
 
   // Pointing at an area outlines all of it and shows its name. On a touch
   // screen the first tap does that, and the name then opens the area's map.
   const areaAt = latlng => contains(border, latlng) && [...bySize].reverse().find(a => shown.includes(a) && contains(land.get(a.id).land, latlng));
+  map.on('moveend resize', placeLabels);
+  placeLabels();
+  document.fonts?.ready.then(placeLabels);
   const edges = new Map(), beside = L.tooltip({ className: 'areaname', direction: 'top', offset: [0, -10], opacity: 1 });
   let lit = null;
   function light(a) {
@@ -206,7 +255,7 @@
   // is out of sight too, show it by the pointer.
   function nameBeside(latlng) {
     const view = map.getBounds(), name = labels.get(lit.id);
-    if (!name.classList.contains('off') && view.contains(land.get(lit.id).label)) return beside.remove();
+    if (!name.classList.contains('off') && view.contains(marks.get(lit.id).getLatLng())) return beside.remove();
     const box = L.latLngBounds(town.areas.find(t => t.id === lit.id).land.flatMap(p => outline(p[0])));
     const top = L.latLng(box.getNorth(), box.getCenter().lng), at = view.pad(-0.06).contains(top) || !latlng ? top : latlng;
     beside.setContent(el('span', '', lit.title)).setLatLng(at).addTo(map);

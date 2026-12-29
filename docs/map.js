@@ -37,7 +37,7 @@
   };
   const PALETTE = ['#8a5a34', '#8e3f97', '#0b7f8a', '#c2255c', '#2b7de0', '#5c7c0f', '#5f3dc4', '#b08900'];
 
-  const { $, el, link, notes, locator, google, apple, googlePin, applePin, visits, within } = Trails;
+  const { $, el, link, notes, locator, google, apple, googlePin, applePin, visits, within, pinchZoom } = Trails;
   const slug = s => s.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-');
   const miles = m => (m / 1609.344).toFixed(2) + ' mi';
   const load = f => fetch('data/' + AREA + '/' + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); });
@@ -62,6 +62,7 @@
     L.control.zoom({ position: 'topleft' }).addTo(map);
     L.control.scale({ position: 'bottomleft', metric: true }).addTo(map);
     map.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, MassGIS');
+    pinchZoom?.(map); // missing if the browser still holds the older common.js
     // The wheel scrolls the page until the reader starts using the map.
     map.on('click dragstart', () => map.scrollWheelZoom.enable());
     $('map').addEventListener('mouseleave', () => map.scrollWheelZoom.disable());
