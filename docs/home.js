@@ -1,5 +1,5 @@
 (async () => {
-  const { $, el, notes, locator, visits, pinchZoom } = Trails;
+  const { $, el, link, notes, locator, visits, googlePin, applePin, pinchZoom } = Trails;
   const load = f => fetch('data/' + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); });
   const page = a => a.id === 'pole-hill' ? 'pole-hill.html' : 'area.html?a=' + a.id;
   const BIKE = { yes: 'bikes allowed', no: 'no bikes', ask: 'bikes: check first' };
@@ -342,8 +342,28 @@
       row.addEventListener('mouseenter', () => light(a));
       row.addEventListener('mouseleave', () => light(null));
       li.append(row);
+      if (a.park) li.prepend(...parking(a));
       return li;
     }));
+  }
+  // A blue P beside the name, which opens the area's best parking spot under it.
+  function parking(a) {
+    const { name, at, note } = a.park, button = el('button', 'parkbtn', 'P'), box = el('div', 'parkbox'), maps = el('p', 'maps');
+    button.setAttribute('aria-label', 'Parking for ' + a.title);
+    button.title = 'Best parking: ' + name;
+    button.setAttribute('aria-expanded', false);
+    box.hidden = true;
+    maps.append(link('Google Maps', googlePin(at)), ' ', link('Apple Maps', applePin(at, name)));
+    box.append(el('b', '', name));
+    if (note) box.append(el('div', '', note));
+    box.append(maps);
+    button.onclick = () => {
+      const open = box.hidden;
+      for (const b of document.querySelectorAll('.parkbtn[aria-expanded=true]')) { b.setAttribute('aria-expanded', false); b.nextElementSibling.hidden = true; }
+      box.hidden = !open;
+      button.setAttribute('aria-expanded', open);
+    };
+    return [button, box];
   }
   for (const b of document.querySelectorAll('.filter button')) b.onclick = () => {
     const k = b.dataset.use;

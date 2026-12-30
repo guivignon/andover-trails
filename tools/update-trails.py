@@ -133,6 +133,10 @@ def main(path):
             if a["id"] == key:
                 a["miles"] = round(length[key] / 1609.344, 1)
         print(f"{key}: {len(features)} segments, {length[key] / 1609.344:.1f} miles")
+    # The list on the main page offers each area's best parking spot, the first in its about.json.
+    for a in index:
+        spots = json.loads((DATA / a["id"] / "about.json").read_text(encoding="utf-8")).get("parking_spots")
+        a["park"] = spots[0] if spots else None
     index_file.write_text(json.dumps(index, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     if unknown:
         print("Not on the website, so skipped: " + ", ".join(sorted(unknown)))

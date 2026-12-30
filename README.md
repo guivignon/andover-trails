@@ -12,7 +12,7 @@ Interactive draft maps of the trails in Andover, Massachusetts: a town map, plus
 - `private.json` holds the private land striped in red: lots the paths cross or run within 10 m of. It has outlines only, no owners.
 - `closed.json` holds paths to stay off: closed, maybe abandoned, on private land, or across the tracks.
 - Visits to places are kept in the reader's own browser (`localStorage`), like notes.
-- Parking signs come from the `parking_spots` list in `data/<area>/about.json`.
+- Parking signs come from the `parking_spots` list in `data/<area>/about.json`, best first. The main page's list uses the first one, copied to `park` in `data/areas.json` by `tools/update-trails.py`.
 - Directions come from the `directions` list in `data/<area>/about.json`: a name, and either "lat,lng" or an address.
 
 ## Update the trail lines after editing in QGIS
