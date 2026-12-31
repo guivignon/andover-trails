@@ -83,7 +83,7 @@ const Walks = (() => {
     document.body.append(bar);
   }
 
-  // Everything on a trail map. hooks: area, title, position(), card(title, content), reset(), remember(hash)
+  // Everything on a trail map. hooks: area, title, position(), card(title, content), reset(), remember(hash), finder (a control for the bar)
   function onMap(map, hooks) {
     map.createPane('walk').style.zIndex = 395;
     const renderer = L.svg({ pane: 'walk', padding: 0.5 }), look = { pane: 'walk', renderer, interactive: false };
@@ -227,6 +227,7 @@ const Walks = (() => {
         } else if (waiting) {
           bar.replaceChildren(line, button('Keep recording', 'cta', () => { const w = current(); if (w) record(w); }), button('Finish', 'cta', () => { const w = current(); if (w) finish(w); }), note);
         } else bar.replaceChildren(button('Log a walk', 'cta', start), note);
+        if (hooks.finder) bar.append(hooks.finder);
       }
       let text = '';
       if (walk) {

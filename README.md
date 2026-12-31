@@ -11,6 +11,7 @@ Interactive draft maps of the trails in Andover, Massachusetts: a town map, plus
 - `walk.js`: recording a walk, notes anywhere on a map, and the GPX file that `notes.html` sends or saves. Walks stay in the reader's browser and never change the map by themselves.
 - `common.js`: notes, the location button and directions links, shared by all pages.
 - `private.json` holds the private land striped in red: lots the paths cross or run within 10 m of. It has outlines only, no owners.
+- `check-spots.json` holds the numbered spots. To retire one, give it a `settled` text saying what was decided: its pin goes, and "Find a spot" shows the text. Don't reuse its number.
 - `closed.json` holds paths to stay off: closed, maybe abandoned, on private land, or across the tracks.
 - Visits to places are kept in the reader's own browser (`localStorage`), like notes.
 - Parking signs come from the `parking_spots` list in `data/<area>/about.json`, best first. The main page's list uses the first one, copied to `park` in `data/areas.json` by `tools/update-trails.py`.

@@ -339,7 +339,7 @@
     }
 
     // Choosing a trail or the loop
-    let glow = null, chosen = null, walking = null;
+    let glow = null, chosen = null, walking = null, ghost = null;
     function highlight(segs) {
       glow?.remove();
       glow = segs && L.polyline(segs.flatMap(s => s.parts), { pane: 'glow', renderer: draw.glow, color: '#ff8a00', weight: 17, opacity: 0.85, interactive: false }).addTo(map);
@@ -347,6 +347,7 @@
     }
     function card(title, text) {
       closeSpot();
+      ghost?.remove();
       const close = el('button', '', '×');
       close.setAttribute('aria-label', 'Clear selection');
       close.onclick = clear;
@@ -366,6 +367,7 @@
     function remember(hash) { try { history.replaceState(null, '', '#' + hash); } catch { /* the link just won't update */ } }
     function clear() {
       closeSpot();
+      ghost?.remove();
       highlight(null);
       press(null);
       $('info').hidden = true;
@@ -402,14 +404,17 @@
     }
 
     // Spots to check in person
-    const spotLayer = L.layerGroup(), checks = [];
+    // A spot with "settled" text has been dealt with. It has no pin, but can still be found.
+    const spotLayer = L.layerGroup(), checks = [], settled = [];
     for (const f of spots.features) {
       const p = f.properties;
       if (f.geometry.type !== 'Point') {
         L.polyline(flip(f.geometry.coordinates), { pane: 'trail', renderer: draw.trail, color: '#6a1fb0', weight: 3, dashArray: '4 6', interactive: false }).addTo(spotLayer);
         continue;
       }
-      const at = flip([f.geometry.coordinates])[0], id = notes.id(AREA, at), face = el('div', 'spot', p.num);
+      const at = flip([f.geometry.coordinates])[0];
+      if (p.settled) { settled.push({ ...p, at }); continue; }
+      const id = notes.id(AREA, at), face = el('div', 'spot', p.num);
       const s = { ...p, at, id, face };
       s.marker = L.marker(at, { title: p.title, alt: 'Spot ' + p.num, icon: L.divIcon({ className: '', html: face, iconSize: [28, 28] }) })
         .on('click', () => openSpot(s)).addTo(spotLayer);
@@ -424,6 +429,7 @@
 
     // The menu for one spot. Everything is saved as soon as it is chosen or typed.
     function openSpot(s) {
+      ghost?.remove();
       walking?.closed();
       highlight(null);
       press(null);
@@ -471,6 +477,32 @@
       if (f.width > m.width * 0.8) map.panInside(s.at, { paddingTopLeft: [100, 180], paddingBottomRight: [40, Math.min(m.height - 200, Math.max(0, m.bottom - f.top)) + 24] });
       else map.panInside(s.at, { paddingTopLeft: [70, 80], paddingBottomRight: [f.width + 40, 60] });
     }
+    // Finding a spot by its number
+    function goTo(s) {
+      if (!$('show-spots').checked) $('show-spots').click();
+      map.setView(s.at, Math.max(map.getZoom(), 18), { animate: false });
+      $('map').scrollIntoView({ block: innerWidth < 820 ? 'start' : 'nearest', behavior: 'instant' }); // before the menu measures the room left
+      if (!s.settled) return openSpot(s);
+      highlight(null);
+      press(null);
+      card(s.num + '. ' + s.title, s.settled);
+      ghost = L.marker(s.at, { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: el('div', 'spot settled', s.num), iconSize: [28, 28] }) }).addTo(map);
+      const m = $('map').getBoundingClientRect(), top = $('info').getBoundingClientRect().top;
+      map.panInside(s.at, { paddingTopLeft: [80, 80], paddingBottomRight: [40, Math.min(m.height - 120, m.bottom - top + 24)] });
+      remember('spot-' + s.num);
+    }
+    function finder() {
+      const list = [...checks, ...settled].sort((a, b) => a.num - b.num);
+      if (!list.length) return null;
+      const label = el('label', 'cta filepick', 'Find a spot'), pick = el('select');
+      const fill = () => pick.replaceChildren(new Option('Go to spot…', ''), ...list.map(s => new Option(s.num + '. ' + s.title + (s.settled ? ' (settled)' : s.id in notes.all() ? ' (noted)' : ''), s.num)));
+      pick.setAttribute('aria-label', 'Find a spot to check by its number');
+      pick.onfocus = pick.onpointerdown = () => { if (pick.value === '') fill(); };
+      pick.onchange = () => { const s = list.find(s => s.num === +pick.value); pick.value = ''; if (s) goTo(s); };
+      fill();
+      label.append(pick);
+      return label;
+    }
     function closeSpot() {
       if ($('sheet').hidden) return;
       $('sheet').hidden = true;
@@ -489,7 +521,7 @@
       away: p => 'About ' + (p.distanceTo(area.getCenter()) / 1609.344).toFixed(1) + ' miles from the middle of it. Your dot will show when you get there.' });
 
     // Walks, and notes anywhere on the map
-    if (typeof Walks !== 'undefined') walking = Walks.onMap(map, { area: AREA, title: about.title, position: where.position, card, reset: clear, remember });
+    if (typeof Walks !== 'undefined') walking = Walks.onMap(map, { area: AREA, title: about.title, position: where.position, card, reset: clear, remember, finder: finder() });
 
     // Trail list
     const other = groups.get(OTHER);
@@ -524,6 +556,8 @@
         if ($('sheet').hidden || !spot.face.classList.contains('open')) { map.setView(spot.at, 18); openSpot(spot); $('map').scrollIntoView({ block: 'start' }); }
         return;
       }
+      const old = settled.find(s => 'spot-' + s.num === location.hash.slice(1));
+      if (old) return goTo(old);
       const g = rows.find(r => slug(r.name) === location.hash.slice(1)); if (g && g.name !== chosen) select(g.name);
     };
     addEventListener('hashchange', fromHash);

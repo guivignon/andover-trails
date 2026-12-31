@@ -179,6 +179,9 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 .spot.open{outline:4px solid var(--sun)}
 /* recording a walk */
 #walk{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#walk .filepick{margin:0}
+#walk .filepick select{height:100%;color:#14261e;background:#fff;font-size:16px}
+.spot.settled{background:#5d6b64}
 #walk .cta{min-height:44px;padding:0 14px;font-size:16px;box-shadow:0 1px 5px #0006}
 #walk.busy{padding:10px 12px;border-radius:4px;background:#fff;color:#14261e;box-shadow:0 2px 10px #0006}
 #walk.busy .cta{box-shadow:none}
@@ -222,7 +225,7 @@ textarea{display:block;width:100%;margin-top:6px;padding:10px;border:1.5px solid
 #walks:not(:has(article)){display:none}
 #import p{margin-top:10px}
 .filepick{position:relative;display:inline-flex;align-items:center;margin-top:16px}
-.filepick input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.filepick select,.filepick input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
 .filepick:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 #gpx-status label{display:block;margin:12px 0;font-weight:700}
 #gpx-status select{display:block;width:100%;max-width:420px;min-height:48px;margin-top:6px;padding:0 10px;font:inherit;border:1.5px solid var(--soft);border-radius:4px;background:var(--bg);color:var(--ink)}
