@@ -575,6 +575,7 @@
       u.append(el('b', '', label), el('span', '', verdict(k, a.uses[k])));
       return u;
     }));
+    if (a.checked) document.querySelector('.draft').replaceChildren(el('b', '', 'Draft map.'), ' ' + a.checked);
     if ($('about')) {
       $('title').textContent = a.title;
       $('lede').textContent = a.lede;
