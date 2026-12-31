@@ -339,7 +339,7 @@
     }
 
     // Choosing a trail or the loop
-    let glow = null, chosen = null;
+    let glow = null, chosen = null, walking = null;
     function highlight(segs) {
       glow?.remove();
       glow = segs && L.polyline(segs.flatMap(s => s.parts), { pane: 'glow', renderer: draw.glow, color: '#ff8a00', weight: 17, opacity: 0.85, interactive: false }).addTo(map);
@@ -365,6 +365,7 @@
     }
     function remember(hash) { try { history.replaceState(null, '', '#' + hash); } catch { /* the link just won't update */ } }
     function clear() {
+      closeSpot();
       highlight(null);
       press(null);
       $('info').hidden = true;
@@ -385,7 +386,7 @@
       show(name, [miles(g.length) + (POLE_HILL ? '' : ' on this map'), g.blaze ? g.blaze.toLowerCase() + ' blazes' : ''].filter(Boolean).join(', ') + '. ' + (g.note || ''), g.segs);
       remember(slug(name));
     }
-    map.on('click', () => { closeSpot(); if (!$('info').hidden) clear(); });
+    map.on('click', e => { if (walking?.place(e.latlng)) return; closeSpot(); if (!$('info').hidden) clear(); });
 
     if (POLE_HILL) {
     const loop = segments.filter(s => LOOP.includes(s.id));
@@ -423,6 +424,7 @@
 
     // The menu for one spot. Everything is saved as soon as it is chosen or typed.
     function openSpot(s) {
+      walking?.closed();
       highlight(null);
       press(null);
       $('info').hidden = true;
@@ -472,6 +474,7 @@
     function closeSpot() {
       if ($('sheet').hidden) return;
       $('sheet').hidden = true;
+      walking?.closed();
       for (const o of checks) o.face.classList.remove('open');
       remember('map-section');
     }
@@ -484,6 +487,9 @@
     const area = L.latLngBounds(base.bounds);
     const where = locator(map, { button: $('locate'), inside: p => area.contains(p), say: card, zoom: 18, pane: 'glow', quiet: true, found: visits.offer($('visit'), p => within(land, p) ? { id: AREA, title: about.title } : null),
       away: p => 'About ' + (p.distanceTo(area.getCenter()) / 1609.344).toFixed(1) + ' miles from the middle of it. Your dot will show when you get there.' });
+
+    // Walks, and notes anywhere on the map
+    if (typeof Walks !== 'undefined') walking = Walks.onMap(map, { area: AREA, title: about.title, position: where.position, card, reset: clear, remember });
 
     // Trail list
     const other = groups.get(OTHER);

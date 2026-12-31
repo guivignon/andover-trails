@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>My notes | Andover trails</title>
+<title>My notes and walks | Andover trails</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23123a2c'/%3E%3Crect x='6' y='2.5' width='4' height='11' fill='%23ffd21f'/%3E%3C/svg%3E">
@@ -22,17 +22,21 @@
 </header>
 
 <main class="notes">
-  <h1>My notes</h1>
-  <p class="lede">What you found at the spots to check. Notes stay in this browser on this device, and nobody else can see them.</p>
+  <h1>My notes and walks</h1>
+  <p class="lede">What you found and where you walked. It all stays in this browser on this device, and nobody else can see it until you send it.</p>
 
-  <p id="empty" class="lede" hidden>No notes yet. Open an area from the <a href="./">town map</a>, tap a numbered spot and say what you found.</p>
+  <p id="empty" class="lede" hidden>Nothing yet. Open a place from the <a href="./">town map</a>, then tap a numbered spot, press "Add a note" or press "Log a walk".</p>
 
   <div id="have" hidden>
     <div class="sendbar">
       <b id="count"></b>
+      <button class="cta" id="send" hidden>Send</button>
       <button class="cta" id="copy">Copy all for Claude</button>
+      <button class="cta" id="save">Save as a file</button>
+      <p>Send it the same day to the person who looks after this map. A walk shows where you went and when, so check it first if you started at home.</p>
       <span id="status" role="status"></span>
     </div>
+    <section class="notearea" id="walks"><h2>Walks</h2><div id="walk-list"></div></section>
     <div id="list"></div>
     <details id="raw">
       <summary>See the text that gets copied</summary>
@@ -40,9 +44,17 @@
     </details>
     <button class="quiet" id="delete">Delete all notes</button>
   </div>
+
+  <section class="notearea" id="import">
+    <h2>Add a walk from Strava</h2>
+    <p>Apps like Strava can record with the screen off. On Strava's website, open your activity, choose Export GPX from the menu with three dots, then open the file here. GPX files from other apps work too.</p>
+    <label class="cta filepick">Choose a GPX file<input type="file" id="gpx"></label>
+    <div id="gpx-status" role="status"></div>
+  </section>
 </main>
 
 <script src="common.js"></script>
+<script src="walk.js"></script>
 <script src="notes.js"></script>
 </body>
 </html>

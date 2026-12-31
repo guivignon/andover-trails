@@ -8,6 +8,7 @@ Interactive draft maps of the trails in Andover, Massachusetts: a town map, plus
 - `area.html?a=<area>` and `map.js`: one area, from `data/<area>/` and `img/<area>/`. The text, rules and links are in `data/<area>/about.json`.
 - `pole-hill.html`: Pole Hill, which also has a suggested loop.
 - `notes.html` and `notes.js`: notes made at the spots to check. They are kept in the reader's own browser (`localStorage`) and copied out as text.
+- `walk.js`: recording a walk, notes anywhere on a map, and the GPX file that `notes.html` sends or saves. Walks stay in the reader's browser and never change the map by themselves.
 - `common.js`: notes, the location button and directions links, shared by all pages.
 - `private.json` holds the private land striped in red: lots the paths cross or run within 10 m of. It has outlines only, no owners.
 - `closed.json` holds paths to stay off: closed, maybe abandoned, on private land, or across the tracks.

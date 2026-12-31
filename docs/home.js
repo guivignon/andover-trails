@@ -331,7 +331,7 @@
     $('matches').textContent = !use.size ? 'Pick more than one to narrow the list.'
       : !shown.length ? 'No place matches all of these.' : shown.length === 1 ? '1 place matches.' : shown.length + ' places match.';
     placeLabels();
-    const done = Object.values(notes.all()), been = new Set(visits.all().map(v => v.id));
+    const done = Object.values(notes.all()).filter(n => n.num != null), been = new Set(visits.all().map(v => v.id));
     $('trails').replaceChildren(...shown.map(a => {
       const li = el('li'), row = el('a', 'arearow'), name = el('span', '', a.title), n = done.filter(d => d.area === a.id).length;
       row.href = page(a);
@@ -376,6 +376,7 @@
     base.remove().addTo(map);
   };
   list();
+  if (typeof Walks !== 'undefined') { Walks.remind(); addEventListener('pageshow', Walks.remind); }
   new ResizeObserver(() => map.invalidateSize()).observe($('map'));
   if ('serviceWorker' in navigator && self === top) navigator.serviceWorker.register('sw.js').catch(err => console.warn('Offline copy not saved', err));
 })();

@@ -16,6 +16,7 @@ const Trails = (() => {
   // Notes about spots to check. They stay in this browser until they are
   // copied from notes.html. One note is
   // { area, areaTitle, num, title, text, at: [lat, lng], choice, comment, time, here: [lat, lng, meters] }
+  // A note made anywhere else on a map has kind: 'free' and no num. See walk.js.
   const KEY = 'andover-trails-notes';
   const notes = {
     all() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } },
