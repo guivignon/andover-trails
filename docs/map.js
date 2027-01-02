@@ -356,7 +356,26 @@
         if (chosen) clear();
         highlight(null);
         const box = el('div');
-        box.append(el('div', 'proof', sure ? 'Historic feature' : 'Possible historic feature, not confirmed'), el('div', '', p.text));
+        box.className = 'story';
+        box.append(el('div', 'proof', sure ? 'Historic feature' : 'Possible historic feature, not confirmed'));
+        const words = el('div', '', p.text);
+        for (const i of p.images || []) { // photos, old maps and elevation pictures. A tap opens the full picture
+          const fig = el('figure'), img = el('img'), open = el('a'), cap = el('figcaption', 'soft', i.caption + ' ');
+          Object.assign(img, { src: i.src, alt: i.alt, width: i.w, height: i.h });
+          open.href = i.src;
+          open.target = '_blank';
+          open.append(img);
+          cap.append(link(i.credit, i.credit_url), i.license ? ', ' + i.license : '');
+          fig.append(open, cap);
+          box.append(fig);
+          if (!words.parentNode) box.append(words); // the first picture goes above the text
+        }
+        if (!words.parentNode) box.append(words);
+        if (p.photo_links) {
+          const more = el('div', 'soft', 'See photos: ');
+          p.photo_links.forEach((s, i) => more.append(i ? ', ' : '', link(s.name, s.url)));
+          box.append(more);
+        }
         if (p.sources) {
           const from = el('div', 'soft', p.sources.length > 1 ? 'Sources: ' : 'Source: ');
           p.sources.forEach((s, i) => from.append(i ? ', ' : '', link(s.name, s.url)));
