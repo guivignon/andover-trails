@@ -349,21 +349,26 @@
       row.addEventListener('mouseenter', () => light(a));
       row.addEventListener('mouseleave', () => light(null));
       li.append(row);
-      if (a.park) li.prepend(...parking(a));
+      if (a.parks.length) li.prepend(...parking(a));
       return li;
     }));
   }
-  // A blue P beside the name, which opens the area's best parking spot under it.
+  // A blue P beside the name, which opens the area's best parking spots under it.
   function parking(a) {
-    const { name, at, note } = a.park, button = el('button', 'parkbtn', 'P'), box = el('div', 'parkbox'), maps = el('p', 'maps');
+    const button = el('button', 'parkbtn', 'P'), box = el('div', 'parkbox'), few = a.parks.slice(0, 4);
     button.setAttribute('aria-label', 'Parking for ' + a.title);
-    button.title = 'Best parking: ' + name;
+    button.title = 'Parking: ' + few.map(p => p.label || p.name).join(', ');
     button.setAttribute('aria-expanded', false);
     box.hidden = true;
-    maps.append(link('Google Maps', googlePin(at)), ' ', link('Apple Maps', applePin(at, name)));
-    box.append(el('b', '', name));
-    if (note) box.append(el('div', '', note));
-    box.append(maps);
+    for (const { name, at, note, label } of few) {
+      const maps = el('p', 'maps');
+      maps.append(link('Google Maps', googlePin(at)), ' ', link('Apple Maps', applePin(at, name)));
+      box.append(el('b', '', label ? label + ': ' + name : name));
+      // The same note under every spot would only be noise.
+      if (note && few.find(p => p.note === note).name === name) box.append(el('div', '', note));
+      box.append(maps);
+    }
+    if (a.parks.length > few.length) box.append(el('div', '', 'More parking is on its map.'));
     button.onclick = () => {
       const open = box.hidden;
       for (const b of document.querySelectorAll('.parkbtn[aria-expanded=true]')) { b.setAttribute('aria-expanded', false); b.nextElementSibling.hidden = true; }

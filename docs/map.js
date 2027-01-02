@@ -396,7 +396,7 @@
         if (p.note) box.append(el('div', '', p.note));
         row.append(link('Google Maps', googlePin(p.at)), ' ', link('Apple Maps', applePin(p.at, p.name)));
         box.append(row);
-        card(/park/i.test(p.name) ? p.name : 'Parking: ' + p.name, box);
+        card(p.label ? p.label + ': ' + p.name : /park/i.test(p.name) ? p.name : 'Parking: ' + p.name, box);
         map.panInside(p.at, { paddingTopLeft: [70, 80], paddingBottomRight: [40, 260] });
       }).addTo(map);
     }
@@ -692,13 +692,13 @@
   const VERDICT = { yes: 'Good', ok: 'Fair', no: 'Not allowed', ask: 'Check first' };
   const verdict = (k, u) => k === 'bike' && u.ok === 'yes' ? 'Allowed' : VERDICT[u.ok];
   function showAbout(a) {
-    const [first, ...rest] = a.directions, open = to => {
+    const [first] = a.directions, open = to => {
       const p = el('p', 'maps');
       p.append(link('Google Maps', google(to)), ' ', link('Apple Maps', apple(to)));
       return p;
     };
     $('go').append(el('b', '', 'Directions'), el('span', '', first.name), open(first.to));
-    if ($('more-ways')) $('more-ways').append(...[first, ...rest].map(d => { const li = el('li', '', d.name); li.append(open(d.to)); return li; }));
+    if ($('more-ways')) $('more-ways').append(...[...a.directions, ...a.parking_spots.filter(p => !a.directions.some(d => d.name === p.name)).map(p => ({ name: p.name, to: p.at.join() }))].map(d => { const li = el('li', '', d.name); li.append(open(d.to)); return li; }));
     const uses = [['walk', 'Walking'], ['run', 'Running'], ['bike', 'Biking']];
     $('uses').replaceChildren(...uses.map(([k, label]) => {
       const u = el('span', 'use ' + a.uses[k].ok);

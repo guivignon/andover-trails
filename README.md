@@ -16,7 +16,7 @@ Interactive draft maps of the trails in Andover, Massachusetts: a town map, plus
 - `historic.json` holds historic features. `"state":"known"` means a historical source backs it up, listed in `sources`. `"possible"` means it is only a shape in the state's elevation data. Don't add anything that could be a burial or a Native American site.
 - `closed.json` holds paths to stay off: closed, maybe abandoned, on private land, or across the tracks.
 - Visits to places are kept in the reader's own browser (`localStorage`), like notes.
-- Parking signs come from the `parking_spots` list in `data/<area>/about.json`, best first. The main page's list uses the first one, copied to `park` in `data/areas.json` by `tools/update-trails.py`.
+- Parking signs come from the `parking_spots` list in `data/<area>/about.json`, best first. Each one is on the area's map. The main page's list offers the first four, copied to `parks` in `data/areas.json` by `tools/update-trails.py`. `label` adds a heading such as "Near entrance", and `mapOnly` keeps a spot out of the list.
 - Directions come from the `directions` list in `data/<area>/about.json`: a name, and either "lat,lng" or an address.
 
 ## Update the trail lines after editing in QGIS

@@ -176,6 +176,7 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 #trails .parkbtn::before{content:"P";display:grid;place-items:center;width:26px;height:26px;border-radius:4px;background:#1559c7;color:#fff;font:700 17px/1 "National Park","Trebuchet MS",sans-serif}
 #trails .parkbtn:hover,#trails .parkbtn[aria-expanded=true]{background:none}
 #trails .parkbtn:hover::before,#trails .parkbtn[aria-expanded=true]::before{background:#0c3f94;box-shadow:0 0 0 2px var(--bg),0 0 0 4px #1559c7}
+.parkbox p+b{display:block;margin-top:12px}
 .parkbox{grid-column:2;grid-row:2;padding:2px 8px 12px;font-size:16px;line-height:1.35}
 .home .filter button{border-color:var(--soft)}
 .home .filter button[aria-pressed=true]{background:var(--pine);border-color:var(--pine);color:#fff}
