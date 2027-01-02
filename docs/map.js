@@ -30,6 +30,7 @@
       note: 'Dashed because this path crosses live MBTA tracks, and no legal crossing is on record. Trains can come at any time. Do not cross here.' },
   };
   const PRIVATE_NOTE = 'The tax maps show this as private land. Stay off it unless you have the owner’s permission. Where an open trail runs through, keep to the trail and follow the signs.';
+  const ON_MAP = ' It shows from the start because AVIS’s map or the state’s has it as a trail. Follow the signs there.';
   const WHY = {
     osm: 'Dashed because OpenStreetMap marks this path as private. Stay off it unless you have the owner’s permission.',
     land: 'Dashed because the tax maps show this path mostly on private land. Stay off it unless you have the owner’s permission.',
@@ -192,7 +193,7 @@
       const under = L.polyline(parts, { ...opts, color: look.dashed ? '#ffd21f' : '#fff', weight: look.dashed ? 6 : 8, opacity: look.dashed ? 1 : 0.8 }).addTo(shutLayer);
       const dots = L.polyline(parts, { ...opts, color: look.color, ...(look.dashed ? { weight: 3, dashArray: '7 7', lineCap: 'butt' } : { weight: 5, dashArray: '0.1 9' }) }).addTo(shutLayer);
       L.polyline(parts, { ...opts, interactive: true, color: '#000', opacity: 0, weight: 24 })
-        .on('click', e => { L.DomEvent.stopPropagation(e); select(look.name, seg, WHY[f.properties.why]); }).bindTooltip(look.tip, { sticky: true }).addTo(rest);
+        .on('click', e => { L.DomEvent.stopPropagation(e); select(look.name, seg, (WHY[f.properties.why] || look.note) + (f.properties.mapped ? ON_MAP : '')); }).bindTooltip(look.tip, { sticky: true }).addTo(rest);
       const seg = { id: f.properties.trail_id, mapped: !!f.properties.mapped, name: look.name, parts, length: lengthOf(parts), layers: [under, dots], weights: look.dashed ? [6, 3] : [8, 5] };
       segments.push(seg);
       if (!groups.has(look.name)) groups.set(look.name, { ...look, shut: true, segs: [] });
