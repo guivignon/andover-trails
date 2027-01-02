@@ -57,10 +57,12 @@
     Viewpoint: '<path d="M11 3l9 16H2z" fill="#123a2c" stroke="#fff" stroke-width="2"/>',
     'River access': '<circle cx="11" cy="11" r="9" fill="#0b7f8a" stroke="#fff" stroke-width="2"/><path d="M5 11q3-3 6 0t6 0" stroke="#fff" stroke-width="2" fill="none"/>',
     Caution: '<path d="M11 2l10 18H1z" fill="#ffd21f" stroke="#231c00" stroke-width="2" stroke-linejoin="round"/><path d="M11 8v6M11 16v2" stroke="#231c00" stroke-width="2"/>',
+    Historic: '<rect x="1" y="1" width="20" height="20" rx="3" fill="#5a3517" stroke="#fff" stroke-width="2"/><path d="M5 9l6-4 6 4zM7 10.500v5M11 10.500v5M15 10.500v5M5 17h12" stroke="#fff" stroke-width="1.600" fill="none"/>',
+    'Possible historic': '<rect x="1" y="1" width="20" height="20" rx="3" fill="#f6e3b4" stroke="#5a3517" stroke-width="2"/><path d="M8 8.500q0-3 3-3t3 2.700q0 1.600-1.500 2.400T11 13M11 15.300v2" stroke="#5a3517" stroke-width="2" fill="none"/>',
     other: '<circle cx="11" cy="11" r="6" fill="#fff" stroke="#123a2c" stroke-width="3"/>',
   };
 
-  function start([base, trailData, places, spots, about, shut, privateLand]) {
+  function start([base, trailData, places, spots, about, shut, privateLand, historic]) {
     if (!POLE_HILL) document.title = about.title + ' | Andover trails';
     showAbout(about);
     const narrow = innerWidth < 600;
@@ -74,12 +76,12 @@
     map.on('click dragstart', () => map.scrollWheelZoom.enable());
     $('map').addEventListener('mouseleave', () => map.scrollWheelZoom.disable());
 
-    ['bg', 'ctx', 'private', 'glow', 'trail', 'text'].forEach((n, i) => { map.createPane(n).style.zIndex = 300 + i * 20; });
+    ['bg', 'ctx', 'private', 'historic', 'glow', 'trail', 'text'].forEach((n, i) => { map.createPane(n).style.zIndex = 300 + i * 20; });
     map.getPane('text').style.pointerEvents = 'none';
     // The largest maps draw their background on a canvas, which stays quick on phones.
     const large = base.contours_10ft.features.length && trailData.features.length > 300;
     const draw = { ctx: large ? L.canvas({ pane: 'ctx', padding: 0.4 }) : L.svg({ pane: 'ctx', padding: 0.6 }) };
-    for (const p of ['private', 'glow', 'trail']) draw[p] = L.svg({ pane: p, padding: 0.6 });
+    for (const p of ['private', 'historic', 'glow', 'trail']) draw[p] = L.svg({ pane: p, padding: 0.6 });
     const reserve = L.geoJSON(base.reservation_boundary);
     const all = L.latLngBounds(trailData.features.flatMap(f => (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates).flatMap(flip)));
     map.fitBounds((POLE_HILL ? reserve.getBounds() : all).pad(narrow ? 0 : 0.03));
@@ -343,6 +345,46 @@
       L.marker(flip([f.geometry.coordinates])[0], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: pin, iconSize: [22, 22] }) }).addTo(map);
     }
 
+    // Historic features: a pale band under the trails, and a sign that tells the story.
+    // A broken band is only a shape in the elevation data, not backed by a source.
+    const old = L.layerGroup(), stories = [];
+    for (const f of historic.features) {
+      const same = stories.filter(s => s.name === f.properties.name).length; // two dams can share a name
+      const hash = 'historic-' + slug(f.properties.name) + (same ? '-' + (same + 1) : '');
+      const p = f.properties, sure = p.state === 'known', at = flip([p.at || f.geometry.coordinates])[0];
+      const tell = () => {
+        if (chosen) clear();
+        highlight(null);
+        const box = el('div');
+        box.append(el('div', 'proof', sure ? 'Historic feature' : 'Possible historic feature, not confirmed'), el('div', '', p.text));
+        if (p.sources) {
+          const from = el('div', 'soft', p.sources.length > 1 ? 'Sources: ' : 'Source: ');
+          p.sources.forEach((s, i) => from.append(i ? ', ' : '', link(s.name, s.url)));
+          box.append(from);
+        }
+        card(p.name + (p.approx ? ' (approx.)' : ''), box);
+        const m = $('map').getBoundingClientRect(), top = $('info').getBoundingClientRect().top;
+        map.panInside(at, { animate: false, paddingTopLeft: [70, 125], paddingBottomRight: [40, Math.min(m.height - 160, m.bottom - top + 24)] });
+        remember(hash);
+      };
+      if (f.geometry.type !== 'Point') {
+        const parts = f.geometry.coordinates.map(flip), opts = { pane: 'historic', renderer: draw.historic, smoothFactor: 0, lineCap: 'butt', dashArray: sure ? null : '12 7', interactive: false };
+        L.polyline(parts, { ...opts, color: '#5a3517', weight: 15 }).addTo(old);
+        L.polyline(parts, { ...opts, color: '#f6e3b4', weight: 11 }).addTo(old);
+      }
+      const pin = el('div', 'pin minor'), label = p.name + (p.approx ? ' (approx.)' : '');
+      pin.innerHTML = '<svg viewBox="0 0 22 22" aria-hidden="true">' + glyph[sure ? 'Historic' : 'Possible historic'] + '</svg>';
+      pin.append(el('span', '', label));
+      L.marker(at, { title: label, alt: label, icon: L.divIcon({ className: 'oldmark', html: pin, iconSize: [30, 30] }) }).on('click', tell).addTo(old);
+      stories.push({ hash, name: p.name, at, tell });
+    }
+    const showOld = $('show-historic'); // missing if the browser still holds the older page
+    if (showOld) {
+      showOld.closest('label').hidden = !stories.length;
+      showOld.onchange = () => { if (showOld.checked) old.addTo(map); else old.remove(); drawLabels(); };
+    }
+    old.addTo(map);
+
     // Parking. A tap offers the spot in Google Maps or Apple Maps.
     for (const p of about.parking_spots) {
       const pin = el('div', 'pin');
@@ -578,6 +620,13 @@
     }));
     if (!rows.length) $('trails').append(el('li', 'wait', 'AVIS’s map shows no trails here. Turn on “All other trails” to see the rest.'));
 
+    for (const [state, name, sub] of [['known', 'Historic features', 'Pale band or brown sign. Tap the sign to read about it.'], ['possible', 'Possible historic features', 'Broken band or “?” sign. Seen in elevation data, not confirmed.']]) {
+      if (!historic.features.some(f => f.properties.state === state)) continue;
+      const li = el('li', 'key'), text = el('span', '', name);
+      text.append(el('small', '', sub));
+      li.append(el('i', 'blaze old ' + state), text);
+      $('trails').append(li);
+    }
     if (privateLand.features.length) {
       const li = el('li', 'key'), name = el('span', '', 'Private land');
       name.append(el('small', '', 'Thin red stripes. Stay off, except on a trail running through.'));
@@ -587,6 +636,13 @@
     }
 
     const fromHash = () => {
+      const story = stories.find(s => s.hash === location.hash.slice(1));
+      if (story) {
+        if (showOld && !showOld.checked) showOld.click();
+        map.setView(story.at, 17, { animate: false });
+        story.tell();
+        return $('map').scrollIntoView({ block: 'start' });
+      }
       const spot = checks.find(s => 'spot-' + s.num === location.hash.slice(1));
       if (spot) {
         if (spot.aside) others.show(spot.aside);
@@ -671,7 +727,7 @@
     }));
   }
 
-  const AREA_FILES = ['basemap', 'trails', 'places', 'check-spots', 'about', 'closed', 'private'].map(f => 'data/' + AREA + '/' + f + '.json')
+  const AREA_FILES = ['basemap', 'trails', 'places', 'check-spots', 'about', 'closed', 'private', 'historic'].map(f => 'data/' + AREA + '/' + f + '.json')
     .concat(['relief', 'aerial'].map(f => 'img/' + AREA + '/' + f + '.jpg'), location.pathname + location.search);
 
   // Keep a copy on the phone, so the map opens without signal.
@@ -683,7 +739,7 @@
     }).catch(err => console.warn('Offline copy not saved', err));
   }
 
-  Promise.all(['basemap.json', 'trails.json', 'places.json', 'check-spots.json', 'about.json', 'closed.json', 'private.json'].map(load)).then(start).catch(err => {
+  Promise.all(['basemap.json', 'trails.json', 'places.json', 'check-spots.json', 'about.json', 'closed.json', 'private.json'].map(load).concat(load('historic.json').catch(() => ({ features: [] })))).then(start).catch(err => {
     console.error(err);
     $('trails').replaceChildren(el('li', 'wait', 'The map could not load. Reload the page to try again.'));
   });

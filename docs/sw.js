@@ -4,7 +4,7 @@
 const CACHE = 'andover-trails';
 const FILES = ['./', 'pole-hill.html', 'area.html', 'style.css', 'common.js', 'walk.js', 'map.js', 'home.js', 'notes.html', 'notes.js', 'manifest.webmanifest',
   'data/areas.json', 'data/town.json',
-  ...['basemap', 'trails', 'places', 'check-spots', 'about', 'closed', 'private'].map(f => 'data/pole-hill/' + f + '.json'),
+  ...['basemap', 'trails', 'places', 'check-spots', 'about', 'closed', 'private', 'historic'].map(f => 'data/pole-hill/' + f + '.json'),
   ...['relief', 'aerial', 'roadbed'].map(f => 'img/pole-hill/' + f + '.jpg'), 'img/icon-180.png',
   'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/national-park.woff2'];
 

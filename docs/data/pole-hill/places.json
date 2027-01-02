@@ -65,21 +65,6 @@
 {
 "type": "Feature",
 "properties": {
-"name": "Old oval track",
-"kind": "Historic",
-"approx": false
-},
-"geometry": {
-"type": "Point",
-"coordinates": [
--71.162061,
-42.6194473
-]
-}
-},
-{
-"type": "Feature",
-"properties": {
 "name": "Canoe launch",
 "kind": "River access",
 "approx": false
@@ -89,21 +74,6 @@
 "coordinates": [
 -71.1611133,
 42.6188864
-]
-}
-},
-{
-"type": "Feature",
-"properties": {
-"name": "Old dance hall site",
-"kind": "Historic",
-"approx": true
-},
-"geometry": {
-"type": "Point",
-"coordinates": [
--71.1621501,
-42.621032
 ]
 }
 },

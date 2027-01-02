@@ -13,6 +13,7 @@ Interactive draft maps of the trails in Andover, Massachusetts: a town map, plus
 - `private.json` holds the private land striped in red: lots the paths cross or run within 10 m of. It has outlines only, no owners.
 - `check-spots.json` holds the numbered spots. To retire one, give it a `settled` text saying what was decided: its pin goes, and "Find a spot" shows the text. Don't reuse its number.
 - `"mapped":true` on a line in `trails.json` or `closed.json` means it shows from the start. These are the lines on the Andover Trails map that AVIS links to, or in the state's data past the town line and in Harold Parker. Every other line waits for the "All other trails" button. To change one, add or remove the mark, then run `tools/build-town-map.py`. `tools/update-trails.py` keeps the marks and lists new trails that have none.
+- `historic.json` holds historic features. `"state":"known"` means a historical source backs it up, listed in `sources`. `"possible"` means it is only a shape in the state's elevation data. Don't add anything that could be a burial or a Native American site.
 - `closed.json` holds paths to stay off: closed, maybe abandoned, on private land, or across the tracks.
 - Visits to places are kept in the reader's own browser (`localStorage`), like notes.
 - Parking signs come from the `parking_spots` list in `data/<area>/about.json`, best first. The main page's list uses the first one, copied to `park` in `data/areas.json` by `tools/update-trails.py`.

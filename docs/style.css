@@ -57,6 +57,14 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 #visit-list a{font-weight:700;display:inline-flex;align-items:center;min-height:44px}
 #visit-list .soft{margin:0}
 .noentry{width:20px;height:20px;border-radius:50%;border:2px solid #fff;background:linear-gradient(#fff,#fff) center/10px 3px no-repeat #d0021b;box-shadow:0 1px 3px #0007}
+.blaze.old{background:#f6e3b4;border:2px solid #5a3517}
+.blaze.old.possible{background:repeating-linear-gradient(#f6e3b4 0 8px,#fff 8px 12px)}
+.oldmark{display:grid;place-items:center;cursor:pointer}
+.oldmark .pin{position:relative}.oldmark .pin span{position:absolute;left:27px}
+.oldmark .pin svg{width:24px;height:24px}
+.wide .oldmark .pin svg{width:18px;height:18px}
+#info .proof{font-weight:700;color:#5a3517}
+#info .soft{margin-top:4px;font-size:14px}
 .blaze.dash{background:repeating-linear-gradient(#cfd8d3 0 7px,transparent 7px 12px);border:0}
 
 .mapwrap{touch-action:pan-x pan-y;position:relative;height:66vh;height:66svh;min-height:400px;isolation:isolate}
