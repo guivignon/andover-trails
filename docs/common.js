@@ -113,23 +113,51 @@ const Trails = (() => {
     begin();
     return { position: () => me && last && [last.latitude, last.longitude, last.accuracy] };
   }
-  // The button for trails that AVIS's map doesn't show. Every page shares the choice.
-  const OTHERS = 'andover-trails-others';
-  function othersButton(changed) {
-    const button = $('others');
-    let on = false;
-    try { on = localStorage.getItem(OTHERS) === '1'; } catch { /* starts hidden */ }
-    const press = () => button.setAttribute('aria-pressed', on);
-    const set = to => {
-      if (to === on) return;
-      on = to;
-      try { localStorage.setItem(OTHERS, on ? '1' : '0'); } catch { /* this page only */ }
-      press();
+  // The button for trails that AVIS's map doesn't show, and the kinds to show when it is
+  // on. Every page shares the choice. "present" is the kinds this page has.
+  const OTHERS = 'andover-trails-others', HIDDEN = 'andover-trails-hidden-kinds';
+  const KINDS = { other: 'Not on AVIS’s map', doubt: 'May not exist', maybe: 'May be closed or abandoned', closed: 'Closed', private: 'On private land', rail: 'Crosses train tracks' };
+  function othersButton(present, changed) {
+    const button = $('others'), types = el('button', '', 'Types'), panel = el('div'), boxes = {};
+    let on = false, hidden = [];
+    try {
+      on = localStorage.getItem(OTHERS) === '1';
+      hidden = (localStorage.getItem(HIDDEN) || '').split(' ').filter(k => k in KINDS);
+    } catch { /* starts hidden, with every kind ticked */ }
+    types.id = 'types';
+    types.type = 'button';
+    types.setAttribute('aria-controls', panel.id = 'kinds');
+    panel.setAttribute('role', 'group');
+    panel.setAttribute('aria-label', 'Other trails to show');
+    const open = to => { panel.hidden = !to; types.setAttribute('aria-expanded', to); };
+    const draw = () => {
+      button.setAttribute('aria-pressed', on);
+      types.hidden = !on || !panel.childElementCount;
+      if (!on) open(false);
+      for (const k in boxes) boxes[k].checked = !hidden.includes(k);
+      types.textContent = Object.keys(boxes).some(k => hidden.includes(k)) ? 'Types (filtered)' : 'Types';
+    };
+    const save = () => {
+      try { localStorage.setItem(OTHERS, on ? '1' : '0'); localStorage.setItem(HIDDEN, hidden.join(' ')); } catch { /* this page only */ }
+      draw();
       changed();
     };
-    button.onclick = () => set(!on);
-    press();
-    return { on: () => on, set };
+    for (const k in KINDS) if (present.has(k)) {
+      const row = el('label', 'chk'), box = boxes[k] = el('input');
+      box.type = 'checkbox';
+      box.value = k;
+      box.onchange = () => { hidden = hidden.filter(h => h !== k); if (!box.checked) hidden.push(k); save(); };
+      row.append(box, KINDS[k]);
+      panel.append(row);
+    }
+    button.onclick = () => { on = !on; save(); if (on && innerWidth > 819) open(true); };
+    types.onclick = () => open(panel.hidden);
+    button.after(types, panel);
+    open(false);
+    draw();
+    const has = k => on && !hidden.includes(k);
+    // show() turns on what is needed to see these kinds.
+    return { on: () => on, has, show: (...kinds) => { if (kinds.every(has)) return; on = true; hidden = hidden.filter(h => !kinds.includes(h)); save(); } };
   }
   function dot() {
     const box = el('div', 'here');

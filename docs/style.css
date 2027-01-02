@@ -71,7 +71,7 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
   #layers[aria-expanded=true]{background:var(--pine);color:#fff}
   #layers~.tools{top:62px;flex-direction:column;align-items:flex-end}
   #layers~.tools.open{align-items:stretch}
-  #layers~.tools:not(.open)>:not(#others){display:none}
+  #layers~.tools:not(.open)>:not(#othersbox){display:none}
 }
 #back{position:absolute;z-index:1000;top:10px;left:10px;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 9px;border-radius:4px;background:var(--pine);color:#fff;box-shadow:0 1px 4px #0005;font-size:15px;font-weight:700;text-decoration:none}
 #back:hover{background:var(--pine2);text-decoration:underline}
@@ -87,6 +87,13 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 @keyframes ping{from{box-shadow:0 0 0 0 #0a5cffaa}to{box-shadow:0 0 0 26px #0a5cff00}}
 .me{width:20px;height:20px;border-radius:50%;background:#0a5cff;border:3px solid #fff;box-shadow:0 0 5px #000a}
 .spot{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#6a1fb0;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px #0008;font:700 14px/1 "National Park",sans-serif}
+#othersbox{position:relative;display:flex;gap:4px}
+#types{min-height:44px;padding:0 12px;border:0;border-radius:4px;background:#fff;color:#14261e;box-shadow:0 1px 4px #0005;font-size:15px;cursor:pointer}
+#types::after{content:"";display:inline-block;margin:0 0 2px 7px;border:5px solid transparent;border-top-color:currentColor;border-bottom:0}
+#types[hidden],#kinds[hidden]{display:none}
+#kinds{position:absolute;z-index:2;top:48px;right:0;width:max-content;background:#fff;border-radius:4px;box-shadow:0 2px 10px #0006;padding:4px 0}
+#kinds .chk{box-shadow:none;background:none}
+@media(max-width:819px){#othersbox{flex-direction:column;align-items:flex-end}#kinds{top:96px}#layers~.tools.open #othersbox{align-self:flex-end}}
 #others{min-height:44px;padding:0 14px;border:0;border-radius:4px;background:#fff;color:#14261e;box-shadow:0 1px 4px #0005;font-size:15px;font-weight:700;cursor:pointer}
 #others::before{content:"";display:inline-block;width:16px;height:16px;margin:0 8px -3px 0;border:2px solid currentColor;border-radius:3px}
 #others[aria-pressed=true]{background:var(--pine);color:#fff}

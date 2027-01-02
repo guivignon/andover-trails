@@ -73,6 +73,17 @@ def write(file, features):
     file.write_text('{"type":"FeatureCollection","features":[\n' + body + "\n]}\n", encoding="utf-8")
 
 
+def count_miles(area, features):
+    """Miles shown from the start, and in each kind that waits for the button."""
+    sums = {"mapped": 0, "other": 0, "doubt": 0}
+    for f in features:
+        p = f["properties"]
+        kind = "mapped" if p.get("mapped") else "doubt" if p.get("unconfirmed") else "other"
+        sums[kind] += sum(meters(a, b) for part in lines(f["geometry"]) for a, b in zip(part, part[1:])) / 1609.344
+    area["mapped"] = round(sums["mapped"], 1)
+    area["more"] = {k: round(sums[k], 2) for k in ("other", "doubt")}
+
+
 def keep_marks(features, old):
     """Carry over which trails AVIS's map shows. Returns the ids that are new."""
     marks = {f["properties"].get("trail_id"): f["properties"].get("mapped") for f in old}
@@ -145,7 +156,7 @@ def main(path):
         for a in index:
             if a["id"] == key:
                 a["miles"] = round(length[key] / 1609.344, 1)
-                a["mapped"] = round(sum(meters(a_, b) for f in features if f["properties"].get("mapped") for part in lines(f["geometry"]) for a_, b in zip(part, part[1:])) / 1609.344, 1)
+                count_miles(a, features)
         print(f"{key}: {len(features)} segments, {length[key] / 1609.344:.1f} miles")
     # The list on the main page offers each area's best parking spot, the first in its about.json.
     for a in index:

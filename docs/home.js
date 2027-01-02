@@ -13,10 +13,12 @@
     $('trails').replaceChildren(el('li', 'wait', 'The map could not load. Reload the page to try again.'));
     return;
   }
-  const milesIn = a => others.on() ? a.miles : a.mapped;
+  // The kinds of other trail drawn in each style
+  const MORE = { trails: ['other', 'doubt'], closed: ['closed'], maybe: ['maybe'], avoid: ['private', 'rail'] };
+  const milesIn = a => a.mapped + ['other', 'doubt'].filter(others.has).reduce((s, k) => s + (a.more[k] || 0), 0);
   const totals = () => { $('totals').textContent = areas.length + ' places with about ' + Math.round(areas.reduce((s, a) => s + milesIn(a), 0)) + ' miles of trail, counting the parts past the town line. Tap a green area’s name to open its map. Zoom in to see every name.'; };
 
-  const others = othersButton(() => { totals(); list(); base.remove().addTo(map); });
+  const others = othersButton(new Set(town.areas.flatMap(a => Object.keys(a.rest).filter(k => a.rest[k].length))), () => { totals(); list(); base.remove().addTo(map); });
   totals();
 
   // Unpack the drawing into web map units, where the whole world is 256 wide.
@@ -122,7 +124,7 @@
       if (z >= 14) for (const [kind, list] of roads) if (at(kind)) stroke(list, kind === 'motorway' ? '#d9d9d9' : '#fff', at(kind));
       stroke(rail, '#777', z < 14 ? 1.2 : 2.5);
       if (z >= 14) stroke(rail, '#fff', 1.2, [7, 7]);
-      const drawn = (a, kind) => others.on() ? [...land.get(a.id)[kind], ...land.get(a.id).rest[kind]] : land.get(a.id)[kind];
+      const drawn = (a, kind) => [...land.get(a.id)[kind], ...(MORE[kind].filter(others.has).flatMap(k => land.get(a.id).rest[k]))];
       for (const a of areas) stroke(drawn(a, 'trails'), shown.includes(a) ? '#17693a' : '#a9b5ab', z < 14 ? 1 : z < 16 ? 1.8 : 2.6);
       // Dotted: closed, and maybe closed or abandoned. Yellow and black: stay off.
       if (z >= 14) for (const a of areas) if (shown.includes(a)) {
