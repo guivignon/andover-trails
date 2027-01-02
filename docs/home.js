@@ -1,5 +1,5 @@
 (async () => {
-  const { $, el, link, notes, locator, visits, googlePin, applePin, pinchZoom } = Trails;
+  const { $, el, link, notes, locator, othersButton, visits, googlePin, applePin, pinchZoom } = Trails;
   const load = f => fetch('data/' + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); });
   const page = a => a.id === 'pole-hill' ? 'pole-hill.html' : 'area.html?a=' + a.id;
   const BIKE = { yes: 'bikes allowed', no: 'no bikes', ask: 'bikes: check first' };
@@ -13,8 +13,11 @@
     $('trails').replaceChildren(el('li', 'wait', 'The map could not load. Reload the page to try again.'));
     return;
   }
-  const total = Math.round(areas.reduce((s, a) => s + a.miles, 0));
-  $('totals').textContent = areas.length + ' places with about ' + total + ' miles of trail, counting the parts past the town line. Tap a green area’s name to open its map. Zoom in to see every name.';
+  const milesIn = a => others.on() ? a.miles : a.mapped;
+  const totals = () => { $('totals').textContent = areas.length + ' places with about ' + Math.round(areas.reduce((s, a) => s + milesIn(a), 0)) + ' miles of trail, counting the parts past the town line. Tap a green area’s name to open its map. Zoom in to see every name.'; };
+
+  const others = othersButton(() => { totals(); list(); base.remove().addTo(map); });
+  totals();
 
   // Unpack the drawing into web map units, where the whole world is 256 wide.
   // The format is described in tools/build-town-map.py.
@@ -45,7 +48,8 @@
   const border = town.town.map(shapeOf), water = town.water.map(shapeOf);
   const streams = single(town.streams), rail = single(town.rail), buildings = single(town.buildings);
   const roads = Object.entries(town.roads).map(([kind, list]) => [kind, single(list)]);
-  const land = new Map(town.areas.map(a => [a.id, { ...a, land: a.land.map(shapeOf), beyond: a.beyond.map(shapeOf), trails: single(a.trails), closed: single(a.closed), maybe: single(a.maybe), avoid: single(a.avoid) }]));
+  const land = new Map(town.areas.map(a => [a.id, { ...a, land: a.land.map(shapeOf), beyond: a.beyond.map(shapeOf), trails: single(a.trails), closed: single(a.closed), maybe: single(a.maybe), avoid: single(a.avoid),
+    rest: Object.fromEntries(Object.entries(a.rest).map(([k, v]) => [k, single(v)])) }]));
 
   function contains(shapes, latlng) {
     const [x, y] = world(latlng.lat, latlng.lng);
@@ -118,13 +122,14 @@
       if (z >= 14) for (const [kind, list] of roads) if (at(kind)) stroke(list, kind === 'motorway' ? '#d9d9d9' : '#fff', at(kind));
       stroke(rail, '#777', z < 14 ? 1.2 : 2.5);
       if (z >= 14) stroke(rail, '#fff', 1.2, [7, 7]);
-      for (const a of areas) stroke(land.get(a.id).trails, shown.includes(a) ? '#17693a' : '#a9b5ab', z < 14 ? 1 : z < 16 ? 1.8 : 2.6);
+      const drawn = (a, kind) => others.on() ? [...land.get(a.id)[kind], ...land.get(a.id).rest[kind]] : land.get(a.id)[kind];
+      for (const a of areas) stroke(drawn(a, 'trails'), shown.includes(a) ? '#17693a' : '#a9b5ab', z < 14 ? 1 : z < 16 ? 1.8 : 2.6);
       // Dotted: closed, and maybe closed or abandoned. Yellow and black: stay off.
       if (z >= 14) for (const a of areas) if (shown.includes(a)) {
-        stroke(land.get(a.id).closed, '#d0021b', z < 16 ? 2.5 : 4, [0.1, z < 16 ? 5 : 8]);
-        stroke(land.get(a.id).maybe, '#5b3fb5', z < 16 ? 2.5 : 4, [0.1, z < 16 ? 5 : 8]);
-        stroke(land.get(a.id).avoid, '#ffd21f', z < 16 ? 3 : 5);
-        stroke(land.get(a.id).avoid, '#231c00', z < 16 ? 1.5 : 2.5, [6, 6]);
+        stroke(drawn(a, 'closed'), '#d0021b', z < 16 ? 2.5 : 4, [0.1, z < 16 ? 5 : 8]);
+        stroke(drawn(a, 'maybe'), '#5b3fb5', z < 16 ? 2.5 : 4, [0.1, z < 16 ? 5 : 8]);
+        stroke(drawn(a, 'avoid'), '#ffd21f', z < 16 ? 3 : 5);
+        stroke(drawn(a, 'avoid'), '#231c00', z < 16 ? 1.5 : 2.5, [6, 6]);
       }
       c.restore();
       return tile;
@@ -338,7 +343,7 @@
       name.append(el('small', '', ['walking', RUN[a.run], BIKE[a.bike], a.water === 'yes' && 'by the water'].filter(Boolean).join(', ')));
       if (been.has(a.id)) name.append(el('small', '', '✓ visited'));
       if (n) name.append(el('small', '', n + ' of ' + a.spots + ' spots noted'));
-      row.append(name, el('span', 'len', a.miles.toFixed(1) + ' mi'));
+      row.append(name, el('span', 'len', milesIn(a).toFixed(1) + ' mi'));
       row.addEventListener('mouseenter', () => light(a));
       row.addEventListener('mouseleave', () => light(null));
       li.append(row);

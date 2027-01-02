@@ -1,3 +1,3 @@
 {"type":"FeatureCollection","features":[
-{"type":"Feature","properties":{"state":"private","source":"project","trail_id":"HS-01","name":null,"why":"land"},"geometry":{"type":"MultiLineString","coordinates":[[[-71.095691,42.627683],[-71.095533,42.627669],[-71.095378,42.627654],[-71.09519,42.627571],[-71.09504,42.627551],[-71.094821,42.62748]]]}}
+{"type":"Feature","properties":{"state":"private","source":"project","trail_id":"HS-01","name":null,"why":"land","mapped":true},"geometry":{"type":"MultiLineString","coordinates":[[[-71.095691,42.627683],[-71.095533,42.627669],[-71.095378,42.627654],[-71.09519,42.627571],[-71.09504,42.627551],[-71.094821,42.62748]]]}}
 ]}

@@ -69,8 +69,9 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
   .mapwrap:has(#back) .leaflet-top.leaflet-left{top:54px}
   #layers{display:block;position:absolute;z-index:1000;top:10px;right:10px;min-height:44px;padding:0 14px;border:0;border-radius:4px;background:#fff;color:#14261e;box-shadow:0 1px 4px #0005;font-size:15px;cursor:pointer}
   #layers[aria-expanded=true]{background:var(--pine);color:#fff}
-  #layers~.tools{display:none;top:62px;flex-direction:column;align-items:stretch}
-  #layers~.tools.open{display:flex}
+  #layers~.tools{top:62px;flex-direction:column;align-items:flex-end}
+  #layers~.tools.open{align-items:stretch}
+  #layers~.tools:not(.open)>:not(#others){display:none}
 }
 #back{position:absolute;z-index:1000;top:10px;left:10px;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 9px;border-radius:4px;background:var(--pine);color:#fff;box-shadow:0 1px 4px #0005;font-size:15px;font-weight:700;text-decoration:none}
 #back:hover{background:var(--pine2);text-decoration:underline}
@@ -86,6 +87,17 @@ nav{display:flex;flex-wrap:wrap;gap:0 18px;font-size:16px}
 @keyframes ping{from{box-shadow:0 0 0 0 #0a5cffaa}to{box-shadow:0 0 0 26px #0a5cff00}}
 .me{width:20px;height:20px;border-radius:50%;background:#0a5cff;border:3px solid #fff;box-shadow:0 0 5px #000a}
 .spot{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#6a1fb0;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px #0008;font:700 14px/1 "National Park",sans-serif}
+#others{min-height:44px;padding:0 14px;border:0;border-radius:4px;background:#fff;color:#14261e;box-shadow:0 1px 4px #0005;font-size:15px;font-weight:700;cursor:pointer}
+#others::before{content:"";display:inline-block;width:16px;height:16px;margin:0 8px -3px 0;border:2px solid currentColor;border-radius:3px}
+#others[aria-pressed=true]{background:var(--pine);color:#fff}
+#others[aria-pressed=true]::before{background:linear-gradient(currentColor,currentColor) center/8px 8px no-repeat}
+.here{position:relative;width:20px;height:20px}
+.here .me{position:absolute;inset:0}
+.facing{position:absolute;left:-40px;top:-40px;width:100px;height:100px;border-radius:50%;background:radial-gradient(#0a5cffcc 12%,#0a5cff00 70%);clip-path:polygon(50% 50%,18% 0,82% 0);transition:transform .15s linear}
+.facing[hidden]{display:none}
+.facebtn{position:absolute;z-index:1000;top:216px;left:12px;min-height:44px;max-width:150px;padding:6px 12px;border:0;border-radius:4px;background:#0a5cff;color:#fff;box-shadow:0 1px 4px #0005;font-size:15px;line-height:1.2;text-align:left;cursor:pointer}
+.facebtn[hidden]{display:none}
+.home .facebtn{top:64px;left:66px}
 .seg{display:flex;background:#fff;border-radius:4px;overflow:hidden;box-shadow:0 1px 4px #0005}
 .seg button{border:0;background:#fff;color:#14261e;padding:0 12px;min-height:44px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--pine);color:#fff}

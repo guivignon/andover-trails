@@ -47,9 +47,11 @@ const Trails = (() => {
   function locator(map, { button, inside, say, away, zoom, pane, quiet, found }) {
     let watching = false, follow = false, silent = quiet, me = null, ring = null, last = null;
     button.hidden = false;
+    const facing = compass(button, () => me?.getElement()?.querySelector('.facing'));
     function hide() {
       me?.remove(); ring?.remove();
       me = ring = null;
+      facing.update();
     }
     function stop() {
       map.stopLocate();
@@ -70,6 +72,7 @@ const Trails = (() => {
     const center = () => map.setView(me.getLatLng(), Math.max(map.getZoom(), zoom));
     button.onclick = () => {
       silent = false;
+      facing.ask();
       if (watching && me && follow) return stop();
       follow = true;
       if (!watching) begin();
@@ -91,10 +94,11 @@ const Trails = (() => {
       const fresh = !me;
       if (fresh) {
         ring = L.circle(e.latlng, { pane, radius: e.accuracy, color: '#0a5cff', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(map);
-        me = L.marker(e.latlng, { interactive: false, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', html: el('div', 'me'), iconSize: [20, 20] }) }).addTo(map);
+        me = L.marker(e.latlng, { interactive: false, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', html: dot(), iconSize: [20, 20] }) }).addTo(map);
         if (e.accuracy > 800 && !silent) say('Rough location only', 'Your device only knows where you are to within about ' + (e.accuracy / 1609.344).toFixed(1) + ' miles. Turning on Wi-Fi often helps.');
       }
       me.setLatLng(e.latlng);
+      facing.moving(e.speed > 0.7 && e.heading >= 0 ? e.heading : null);
       ring.setLatLng(e.latlng).setRadius(e.accuracy);
       if (follow) fresh ? center() : map.panTo(e.latlng);
     });
@@ -108,6 +112,88 @@ const Trails = (() => {
     });
     begin();
     return { position: () => me && last && [last.latitude, last.longitude, last.accuracy] };
+  }
+  // The button for trails that AVIS's map doesn't show. Every page shares the choice.
+  const OTHERS = 'andover-trails-others';
+  function othersButton(changed) {
+    const button = $('others');
+    let on = false;
+    try { on = localStorage.getItem(OTHERS) === '1'; } catch { /* starts hidden */ }
+    const press = () => button.setAttribute('aria-pressed', on);
+    const set = to => {
+      if (to === on) return;
+      on = to;
+      try { localStorage.setItem(OTHERS, on ? '1' : '0'); } catch { /* this page only */ }
+      press();
+      changed();
+    };
+    button.onclick = () => set(!on);
+    press();
+    return { on: () => on, set };
+  }
+  function dot() {
+    const box = el('div', 'here');
+    box.append(el('div', 'facing'), el('div', 'me'));
+    return box;
+  }
+  // The way the device is facing, as a beam from the dot. It comes from the compass, or
+  // without one from the direction of travel. Compasses point to magnetic north, which is
+  // about 14 degrees west of true north in Andover.
+  const MAGNETIC = -14;
+  function compass(button, beam) {
+    // iPhones have one kind of event, with the heading ready made, and ask first.
+    const Event = window.DeviceOrientationEvent, absolute = 'ondeviceorientationabsolute' in window;
+    const mustAsk = !absolute && typeof Event?.requestPermission === 'function';
+    const kind = absolute ? 'deviceorientationabsolute' : 'deviceorientation';
+    const offer = el('button', 'facebtn', 'Show which way I’m facing');
+    let heading = null, heard = 0, course = null, turned = 0, frame, allowed = !mustAsk;
+    offer.type = 'button';
+    offer.hidden = true;
+    offer.onclick = ask;
+    button.after(offer);
+    function draw() {
+      frame = null;
+      const at = beam(), to = heading !== null && Date.now() - heard < 5000 ? heading : course;
+      offer.hidden = allowed || !at;
+      if (!at) return;
+      at.hidden = to === null;
+      if (to === null) return;
+      turned += ((to - turned) % 360 + 540) % 360 - 180; // the short way round
+      at.style.transform = 'rotate(' + turned.toFixed(1) + 'deg)';
+    }
+    const update = () => { frame ??= requestAnimationFrame(draw); };
+    function turn(e) {
+      const held = (screen.orientation?.angle ?? window.orientation) || 0, rad = Math.PI / 180;
+      let to;
+      if (typeof e.webkitCompassHeading === 'number') {
+        if (e.webkitCompassHeading < 0 || e.webkitCompassAccuracy < 0) return;
+        to = e.webkitCompassHeading + held;
+      } else {
+        if (!e.absolute || e.alpha === null) return;
+        // Where the top of the screen points, or the back of the phone when it is upright.
+        const a = e.alpha * rad, b = e.beta * rad, g = e.gamma * rad, h = held * rad;
+        const [sa, ca, sb, cb, sg, cg] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b), Math.sin(g), Math.cos(g)];
+        const x = [ca * cg - sa * sb * sg, cg * sa + ca * sb * sg], y = [-cb * sa, ca * cb], z = [ca * sg + cg * sa * sb, sa * sg - ca * cg * sb];
+        const [east, north] = [0, 1].map(i => x[i] * Math.sin(h) + y[i] * Math.cos(h) - z[i]);
+        if (Math.hypot(east, north) < 0.2) return;
+        to = Math.atan2(east, north) / rad;
+      }
+      heading = (to + MAGNETIC + 720) % 360;
+      heard = Date.now();
+      update();
+    }
+    const start = () => { allowed = true; addEventListener(kind, turn); update(); };
+    // iPhones want a tap before they ask about the compass.
+    function ask() {
+      if (allowed) return;
+      Event.requestPermission().then(answer => {
+        if (answer === 'granted') return start();
+        allowed = true; // they said no, so don't keep offering
+        update();
+      }).catch(() => {});
+    }
+    if (mustAsk) ask(); else if (Event) start();
+    return { ask, update, moving: to => { course = to; update(); } };
   }
   function howToAllow() {
     const ua = navigator.userAgent;
@@ -212,5 +298,5 @@ const Trails = (() => {
     box.addEventListener('gestureend', own, { passive: false });
   }
 
-  return { $, el, link, notes, locator, google, apple, googlePin, applePin, visits, within, pinchZoom };
+  return { $, el, link, notes, locator, othersButton, google, apple, googlePin, applePin, visits, within, pinchZoom };
 })();

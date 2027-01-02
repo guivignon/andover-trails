@@ -73,6 +73,15 @@ def write(file, features):
     file.write_text('{"type":"FeatureCollection","features":[\n' + body + "\n]}\n", encoding="utf-8")
 
 
+def keep_marks(features, old):
+    """Carry over which trails AVIS's map shows. Returns the ids that are new."""
+    marks = {f["properties"].get("trail_id"): f["properties"].get("mapped") for f in old}
+    for f in features:
+        if marks.get(f["properties"].get("trail_id")):
+            f["properties"]["mapped"] = True
+    return [str(f["properties"].get("trail_id")) for f in features if f["properties"].get("trail_id") not in marks]
+
+
 def main(path):
     source = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
     index_file = DATA / "areas.json"
@@ -118,6 +127,7 @@ def main(path):
     for key, features in shut.items():
         file = DATA / key / "closed.json"
         old = json.loads(file.read_text(encoding="utf-8"))["features"] if file.exists() else []
+        keep_marks(features, old)
         features = [f for f in old if f["properties"].get("source") in ("state", "beyond")] + features
         write(file, features)
     for key, features in out.items():
@@ -125,6 +135,9 @@ def main(path):
             print(f"Skipped {key}: every trail in the export is hidden, so the website copy was left alone.")
             continue
         old = json.loads((DATA / key / "trails.json").read_text(encoding="utf-8"))["features"]
+        new = keep_marks(features, old)
+        if new:
+            print(f"{key}: new trails, shown only under All other trails until marked: {', '.join(new)}")
         beyond = [f for f in old if f["properties"].get("beyond")]
         length[key] += sum(meters(a, b) for f in beyond for part in lines(f["geometry"]) for a, b in zip(part, part[1:]))
         features = features + beyond
@@ -132,6 +145,7 @@ def main(path):
         for a in index:
             if a["id"] == key:
                 a["miles"] = round(length[key] / 1609.344, 1)
+                a["mapped"] = round(sum(meters(a_, b) for f in features if f["properties"].get("mapped") for part in lines(f["geometry"]) for a_, b in zip(part, part[1:])) / 1609.344, 1)
         print(f"{key}: {len(features)} segments, {length[key] / 1609.344:.1f} miles")
     # The list on the main page offers each area's best parking spot, the first in its about.json.
     for a in index:

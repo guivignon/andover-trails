@@ -37,11 +37,17 @@
   };
   const PALETTE = ['#8a5a34', '#8e3f97', '#0b7f8a', '#c2255c', '#2b7de0', '#5c7c0f', '#5f3dc4', '#b08900'];
 
-  const { $, el, link, notes, locator, google, apple, googlePin, applePin, visits, within, pinchZoom } = Trails;
+  const { $, el, link, notes, locator, othersButton, google, apple, googlePin, applePin, visits, within, pinchZoom } = Trails;
   const slug = s => s.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-');
   const miles = m => (m / 1609.344).toFixed(2) + ' mi';
   const load = f => fetch('data/' + AREA + '/' + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); });
   const flip = part => part.map(c => [c[1], c[0]]);
+  // Meters from a point to a stretch of line, all as [lat, lng].
+  const gap = (p, a, b) => {
+    const k = Math.cos(p[0] * Math.PI / 180), ax = (a[1] - p[1]) * k, ay = a[0] - p[0], dx = (b[1] - a[1]) * k, dy = b[0] - a[0];
+    const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(ax + t * dx, ay + t * dy) * 111320;
+  };
   const lengthOf = parts => parts.reduce((sum, p) => sum + p.slice(1).reduce((s, c, i) => s + L.latLng(p[i]).distanceTo(c), 0), 0);
 
   const glyph = {
@@ -130,28 +136,43 @@
     $('show-private').onchange = e => e.target.checked ? striped.addTo(map) : striped.remove();
 
     // Trails
+    // Trails that AVIS's map shows are always drawn. The rest wait for the button.
     const groups = new Map(), segments = [];
     let picked = 0;
-    const unconfirmed = L.layerGroup().addTo(map), known = L.layerGroup().addTo(map);
+    const mapped = L.layerGroup().addTo(map), rest = L.layerGroup();
+    const others = othersButton(() => {
+      if (chosen) clear();
+      showOthers();
+      trailList();
+      nameLines();
+      drawLabels();
+    });
+    function showOthers() {
+      if (!others.on()) rest.remove();
+      else { // under the trails already there
+        rest.addTo(map);
+        rest.getLayers().reverse().forEach(l => l.bringToBack?.());
+      }
+      for (const s of checks) if (s.aside) others.on() ? s.marker.addTo(spotLayer) : spotLayer.removeLayer(s.marker);
+    }
+    const inView = s => s.mapped || others.on(), seen = g => g.segs.filter(inView);
     for (const f of trailData.features) {
       const p = f.properties, name = p.name || (p.unconfirmed && !POLE_HILL ? DOUBTFUL : OTHER);
       const parts = (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates).map(flip);
       const look = TRAILS[name] || {}, blaze = BLAZE[p.blaze_color];
       if (!groups.has(name) && !POLE_HILL && p.name && !look.color) TRAILS[name] = { color: PALETTE[picked++ % PALETTE.length] };
       const color = blaze || TRAILS[name]?.color || (POLE_HILL ? '#4a3a2c' : '#b3261e');
-      if (!groups.has(name)) groups.set(name, { name, color, blaze: p.blaze_color, note: look.note, segs: [], length: 0 });
-      const layer = p.unconfirmed ? unconfirmed : known, thin = !p.name && (POLE_HILL || p.unconfirmed);
+      if (!groups.has(name)) groups.set(name, { name, color, blaze: p.blaze_color, note: look.note, segs: [] });
+      const layer = p.mapped ? mapped : rest, thin = !p.name && (POLE_HILL || p.unconfirmed);
       const opts = { pane: 'trail', renderer: draw.trail, noClip: true, smoothFactor: 0, lineCap: 'round' };
       const casing = L.polyline(parts, { ...opts, color: thin ? '#fff' : '#14261e', weight: thin ? 5 : 7.5, interactive: false }).addTo(layer);
       const line = L.polyline(parts, { ...opts, color: thin ? '#3c4a43' : color, weight: thin ? 2.5 : 4.5, dashArray: p.unconfirmed ? '6 6' : null, interactive: false }).addTo(layer);
       const hit = L.polyline(parts, { ...opts, color: '#000', opacity: 0, weight: 24 }).addTo(layer);
-      const seg = { id: p.trail_id, name, parts, length: lengthOf(parts), layers: [casing, line], weights: thin ? [5, 2.5] : [7.5, 4.5] };
+      const seg = { id: p.trail_id, mapped: !!p.mapped, name, parts, length: lengthOf(parts), layers: [casing, line], weights: thin ? [5, 2.5] : [7.5, 4.5] };
       hit.on('click', e => { L.DomEvent.stopPropagation(e); select(name); });
       hit.bindTooltip(document.createTextNode(p.unconfirmed ? 'Unconfirmed path' : p.name || 'Unnamed path').textContent.replace(/[&<]/g, ''), { sticky: true });
       segments.push(seg);
-      const g = groups.get(name);
-      g.segs.push(seg);
-      g.length += seg.length;
+      groups.get(name).segs.push(seg);
     }
     // Zoomed out, lines get thinner and signs smaller, so a large map stays readable.
     function fitLines() {
@@ -164,36 +185,30 @@
       $('map').classList.toggle('wide', z < 15);
     }
     // Closed trails, and ones that may be closed or abandoned
-    const shutLayer = L.layerGroup().addTo(map);
     for (const f of shut.features) {
+      const shutLayer = f.properties.mapped ? mapped : rest;
       const look = SHUT[f.properties.state], parts = f.geometry.coordinates.map(flip);
       const opts = { pane: 'trail', renderer: draw.trail, noClip: true, smoothFactor: 0, interactive: false };
       const under = L.polyline(parts, { ...opts, color: look.dashed ? '#ffd21f' : '#fff', weight: look.dashed ? 6 : 8, opacity: look.dashed ? 1 : 0.8 }).addTo(shutLayer);
       const dots = L.polyline(parts, { ...opts, color: look.color, ...(look.dashed ? { weight: 3, dashArray: '7 7', lineCap: 'butt' } : { weight: 5, dashArray: '0.1 9' }) }).addTo(shutLayer);
       L.polyline(parts, { ...opts, interactive: true, color: '#000', opacity: 0, weight: 24 })
-        .on('click', e => { L.DomEvent.stopPropagation(e); select(look.name, seg, WHY[f.properties.why]); }).bindTooltip(look.tip, { sticky: true }).addTo(shutLayer);
-      const seg = { id: f.properties.trail_id, name: look.name, parts, length: lengthOf(parts), layers: [under, dots], weights: look.dashed ? [6, 3] : [8, 5] };
+        .on('click', e => { L.DomEvent.stopPropagation(e); select(look.name, seg, WHY[f.properties.why]); }).bindTooltip(look.tip, { sticky: true }).addTo(rest);
+      const seg = { id: f.properties.trail_id, mapped: !!f.properties.mapped, name: look.name, parts, length: lengthOf(parts), layers: [under, dots], weights: look.dashed ? [6, 3] : [8, 5] };
       segments.push(seg);
-      if (!groups.has(look.name)) groups.set(look.name, { ...look, shut: true, segs: [], length: 0 });
-      const g = groups.get(look.name);
-      g.segs.push(seg);
-      g.length += seg.length;
+      if (!groups.has(look.name)) groups.set(look.name, { ...look, shut: true, segs: [] });
+      groups.get(look.name).segs.push(seg);
     }
     // A no-entry sign on the longer closed trails
     for (const s of groups.get(SHUT.closed.name)?.segs || []) {
       if (s.length < 90) continue;
       const line = s.parts.reduce((a, b) => lengthOf([b]) > lengthOf([a]) ? b : a);
-      L.marker(line[Math.floor(line.length / 2)], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: el('div', 'noentry'), iconSize: [20, 20] }) }).addTo(shutLayer);
+      L.marker(line[Math.floor(line.length / 2)], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: el('div', 'noentry'), iconSize: [20, 20] }) }).addTo(rest);
     }
     for (const s of groups.get(SHUT.rail.name)?.segs || []) {
       const line = s.parts.reduce((a, b) => lengthOf([b]) > lengthOf([a]) ? b : a), pin = el('div', 'pin minor');
       pin.innerHTML = '<svg viewBox="0 0 22 22" aria-hidden="true">' + glyph.Caution + '</svg>';
-      L.marker(line[Math.floor(line.length / 2)], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: pin, iconSize: [22, 22] }) }).addTo(shutLayer);
+      L.marker(line[Math.floor(line.length / 2)], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: pin, iconSize: [22, 22] }) }).addTo(rest);
     }
-    $('shut-row').hidden = !shut.features.length;
-    $('show-shut').onchange = e => e.target.checked ? shutLayer.addTo(map) : shutLayer.remove();
-
-    $('show-unconfirmed').onchange = e => e.target.checked ? unconfirmed.addTo(map) : unconfirmed.remove();
 
     // Names that follow their line. Trail names go first, then road names,
     // longest road first. A name that would touch anything already placed moves
@@ -201,10 +216,12 @@
     const labels = [];
     const lineLabel = (parts, text, cls) => labels.push({ text, cls, id: 'label' + labels.length,
       lines: [...parts].sort((a, b) => lengthOf([b]) - lengthOf([a])).slice(0, 6).map(l => l[0][1] > l[l.length - 1][1] ? [...l].reverse() : l) });
+    const nameLines = () => {
+    labels.length = 0;
     for (const g of groups.values()) {
-      if (g.name === OTHER || g.name === DOUBTFUL || g.shut) continue;
-      const first = g.segs.find(s => s.id === TRAILS[g.name]?.labelOn);
-      lineLabel(first ? first.parts : g.segs.flatMap(s => s.parts), g.name, 'tl');
+      if (!seen(g).length || g.name === OTHER || g.name === DOUBTFUL || g.shut) continue;
+      const first = seen(g).find(s => s.id === TRAILS[g.name]?.labelOn);
+      lineLabel(first ? first.parts : seen(g).flatMap(s => s.parts), g.name, 'tl');
     }
     const roads = new Map();
     for (const f of base.roads.features) {
@@ -213,6 +230,7 @@
       roads.set(f.properties.name, [...(roads.get(f.properties.name) || []), ...parts]);
     }
     for (const [name, parts] of [...roads].sort((a, b) => lengthOf(b[1]) - lengthOf(a[1]))) lineLabel(parts, name, 'rl');
+    };
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'leaflet-zoom-hide');
     svg.style.cssText = 'position:absolute;overflow:visible;width:1px;height:1px';
@@ -382,13 +400,14 @@
         card(name, miles(one.length) + '. ' + (why || g.note));
         return;
       }
-      if ((name === OTHER && POLE_HILL || name === DOUBTFUL) && !$('show-unconfirmed').checked) $('show-unconfirmed').click();
-      if (g.shut && !$('show-shut').checked) $('show-shut').click();
+      if (!seen(g).length) others.set(true);
       press(name);
-      show(name, [miles(g.length) + (POLE_HILL ? '' : ' on this map'), g.blaze ? g.blaze.toLowerCase() + ' blazes' : ''].filter(Boolean).join(', ') + '. ' + (g.note || ''), g.segs);
+      show(name, [miles(far(seen(g))) + (POLE_HILL ? '' : ' on this map'), g.blaze ? g.blaze.toLowerCase() + ' blazes' : ''].filter(Boolean).join(', ') + '. ' + (g.note || ''), seen(g));
       remember(slug(name));
     }
     map.on('click', e => { if (walking?.place(e.latlng)) return; closeSpot(); if (!$('info').hidden) clear(); });
+
+    nameLines();
 
     if (POLE_HILL) {
     const loop = segments.filter(s => LOOP.includes(s.id));
@@ -396,6 +415,7 @@
     if (loop.length === LOOP.length) $('loop-len').textContent = (loopLength / 1609.344).toFixed(1) + ' miles';
     else { $('loop').hidden = true; } // a loop segment was renamed or removed in QGIS
     $('show-loop').onclick = () => {
+      if (!loop.every(inView)) others.set(true);
       press(null);
       chosen = 'loop';
       show('Along the river and over the hill', miles(loopLength) + ' from the Pole Hill Drive entrance.', loop);
@@ -406,6 +426,11 @@
     // Spots to check in person
     // A spot with "settled" text has been dealt with. It has no pin, but can still be found.
     const spotLayer = L.layerGroup(), checks = [], settled = [];
+    const aside = at => {
+      const away = list => Math.min(...list.flatMap(s => s.parts.flatMap(p => p.slice(1).map((c, i) => gap(at, p[i], c)))), 1e9);
+      const near = away(segments.filter(s => s.mapped));
+      return near > 15 && away(segments.filter(s => !s.mapped)) < near;
+    };
     for (const f of spots.features) {
       const p = f.properties;
       if (f.geometry.type !== 'Point') {
@@ -418,6 +443,8 @@
       const s = { ...p, at, id, face };
       s.marker = L.marker(at, { title: p.title, alt: 'Spot ' + p.num, icon: L.divIcon({ className: '', html: face, iconSize: [28, 28] }) })
         .on('click', () => openSpot(s)).addTo(spotLayer);
+      // A spot about a hidden trail is hidden with it.
+      s.aside = aside(at);
       checks.push(s);
       mark(s);
     }
@@ -479,6 +506,7 @@
     }
     // Finding a spot by its number
     function goTo(s) {
+      if (s.aside) others.set(true);
       if (!$('show-spots').checked) $('show-spots').click();
       map.setView(s.at, Math.max(map.getZoom(), 18), { animate: false });
       $('map').scrollIntoView({ block: innerWidth < 820 ? 'start' : 'nearest', behavior: 'instant' }); // before the menu measures the room left
@@ -527,8 +555,10 @@
     const other = groups.get(OTHER);
     const doubt = groups.get(DOUBTFUL);
     if (doubt) doubt.note = 'On OpenStreetMap, but not on the other maps checked. They may not be real trails.';
+    const far = segs => segs.reduce((sum, s) => sum + s.length, 0);
     if (other) other.note = !POLE_HILL ? 'Trails with no name on the maps checked.' : 'Short connecting paths. The dashed ones are not on the Andover Trails map and may not be real trails.';
-    const rows = [...groups.values()].sort((a, b) => !!a.shut - !!b.shut || (a === doubt) - (b === doubt) || (a === other) - (b === other) || !a.blaze - !b.blaze || b.length - a.length);
+    function trailList() {
+    const rows = [...groups.values()].filter(g => seen(g).length).sort((a, b) => !!a.shut - !!b.shut || (a === doubt) - (b === doubt) || (a === other) - (b === other) || !a.blaze - !b.blaze || far(seen(b)) - far(seen(a)));
     $('trails').replaceChildren(...rows.map(g => {
       const li = el('li'), b = el('button'), name = el('span', '', g.name), mark = el('i', 'blaze' + (g.dashed ? ' tape' : g.shut ? ' dots' : g === doubt || (g === other && POLE_HILL) ? ' dash' : ''));
       mark.style.setProperty('--c', g.color);
@@ -536,11 +566,12 @@
       if (sub) name.append(el('small', '', sub));
       b.dataset.name = g.name;
       b.setAttribute('aria-pressed', 'false');
-      b.append(mark, name, el('span', 'len', miles(g.length)));
+      b.append(mark, name, el('span', 'len', miles(far(seen(g)))));
       b.onclick = () => chosen === g.name ? clear() : select(g.name);
       li.append(b);
       return li;
     }));
+    if (!rows.length) $('trails').append(el('li', 'wait', 'AVIS’s map shows no trails here. Turn on “All other trails” to see the rest.'));
 
     if (privateLand.features.length) {
       const li = el('li', 'key'), name = el('span', '', 'Private land');
@@ -548,18 +579,22 @@
       li.append(el('i', 'blaze stripes'), name);
       $('trails').append(li);
     }
+    }
 
     const fromHash = () => {
       const spot = checks.find(s => 'spot-' + s.num === location.hash.slice(1));
       if (spot) {
+        if (spot.aside) others.set(true);
         if ($('show-spots').checked === false) $('show-spots').click();
         if ($('sheet').hidden || !spot.face.classList.contains('open')) { map.setView(spot.at, 18); openSpot(spot); $('map').scrollIntoView({ block: 'start' }); }
         return;
       }
       const old = settled.find(s => 'spot-' + s.num === location.hash.slice(1));
       if (old) return goTo(old);
-      const g = rows.find(r => slug(r.name) === location.hash.slice(1)); if (g && g.name !== chosen) select(g.name);
+      const g = [...groups.values()].find(r => slug(r.name) === location.hash.slice(1)); if (g && g.name !== chosen) select(g.name);
     };
+    trailList();
+    showOthers();
     addEventListener('hashchange', fromHash);
     fromHash();
     new ResizeObserver(() => map.invalidateSize()).observe($('map'));

@@ -116,18 +116,22 @@ def main(folder):
     areas = []
     for name, g in land.items():
         own = g.difference(unary_union([o for n, o in land.items() if n != name]))
-        trails = [shape(f["geometry"]) for f in features(DATA / name / "trails.json")]
+        routes = features(DATA / name / "trails.json")
+        trails = [shape(f["geometry"]) for f in routes]
         # The ponds and rivers that put this area under "By a pond or river"
         beside = unary_union(trails).buffer(100 * METER) if name in by_water else None
         shore = [(p, c) for g_, p, c in big if beside is not None and g_.intersects(beside)]
-        dotted = {"closed": [], "maybe": [], "avoid": []}
+        # Lines without "mapped" go in "rest", which waits for the "All other trails" button.
+        drawn, rest = ({"trails": [], "closed": [], "maybe": [], "avoid": []} for _ in range(2))
+        for f, t in zip(routes, trails):
+            (drawn if f["properties"].get("mapped") else rest)["trails"] += [pack(x.coords) for x in lines(t.simplify(1 * METER).intersection(near))]
         for f in features(DATA / name / "closed.json"):
-            dotted[{"private": "avoid", "rail": "avoid"}.get(f["properties"]["state"], f["properties"]["state"])] += [pack(x.coords) for x in lines(shape(f["geometry"]).simplify(1 * METER).intersection(near))]
+            (drawn if f["properties"].get("mapped") else rest)[{"private": "avoid", "rail": "avoid"}.get(f["properties"]["state"], f["properties"]["state"])] += [pack(x.coords) for x in lines(shape(f["geometry"]).simplify(1 * METER).intersection(near))]
         areas.append({"id": name, "label": label_point(own, town), "size": round(g.area * SQUEEZE / METER**2 / 4047),
                       "land": rings(make_valid(make_valid(g.intersection(town)).simplify(1.5 * METER))),
                       # Not drawn. It tells the visit log about land past the town line.
                       "beyond": rings(make_valid(make_valid(g.difference(near)).simplify(5 * METER))),
-                      "trails": [pack(x.coords) for t in trails for x in lines(t.simplify(1 * METER).intersection(near))], **dotted,
+                      **drawn, "rest": rest,
                       "ponds": [i for p, _ in shore for i in p], "rivers": [i for _, c in shore for i in c]})
 
     west, south, east, north = town.bounds
